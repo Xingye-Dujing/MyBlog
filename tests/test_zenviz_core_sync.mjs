@@ -1,4 +1,4 @@
-/* Guard: public/omm-visualization.html must be the generated artifact. */
+/* Guard: public/omm-visualization.html must be generated, then migrated for OMM. */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
@@ -10,39 +10,48 @@ import { fileURLToPath } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(here, '..')
 const build = join(repo, 'third_party/zenviz-core/build.py')
+const migrate = join(repo, 'tools/migrate_omm_visualization.py')
 const committed = join(repo, 'public/omm-visualization.html')
+const python = process.env.PYTHON || 'python'
 
-test('omm-visualization.html matches the shared core generator', (t) => {
-  if (!existsSync(build)) {
-    t.skip('zen viz-core submodule is not checked out (set its remote URL first)')
+test('omm-visualization.html matches the shared core generator plus the OMM migration', (t) => {
+  if (!existsSync(build) || !existsSync(migrate)) {
+    t.skip('zen viz-core submodule or the OMM migration tool is missing')
     return
   }
   const out = mkdtempSync(join(tmpdir(), 'zenviz-omm-'))
   try {
-    const run = spawnSync(process.env.PYTHON || 'python', [
-      build, '--product', 'omm', '--root', out,
-    ], { encoding: 'utf8' })
-    assert.equal(run.status, 0, `build.py failed: ${run.stderr}`)
+    const generated = spawnSync(python, [build, '--product', 'omm', '--root', out], { encoding: 'utf8' })
+    assert.equal(generated.status, 0, `build.py failed: ${generated.stderr}`)
+    const migrated = spawnSync(python, [migrate, '--root', out], { encoding: 'utf8' })
+    assert.equal(migrated.status, 0, `OMM migration failed: ${migrated.stderr}`)
     // Windows checkouts turn the generated LF file into CRLF; compare content,
     // not the working-tree line endings.
     const normalize = (p) => readFileSync(p).toString('utf8').replace(/\r\n/g, '\n')
+    const artifact = join(out, 'public/omm-visualization.html')
     assert.equal(
-      normalize(join(out, 'public/omm-visualization.html')),
+      normalize(artifact),
       normalize(committed),
-      'regenerate the file with build.py instead of editing it by hand',
+      'regenerate with build.py and tools/migrate_omm_visualization.py instead of editing by hand',
     )
-    const generated = normalize(committed)
-    assert.ok(generated.includes('<style>'), 'shared CSS must be inlined, not delegated to an external stylesheet')
-    assert.ok(generated.includes('function applyRadius()'), 'global radius missing')
-    assert.ok(generated.includes("['radiusrow', '圆角']"), 'radius control missing')
-    assert.ok(generated.includes('function parseRows'), 'hardened CSV parser missing')
-    assert.ok(generated.includes('class="zen-select'), 'private select markup missing')
-    assert.ok(generated.includes('zenchange'), 'private select event missing')
-    assert.ok(generated.includes('id="preview-modal"'), 'preview shell missing')
-    assert.ok(generated.includes('lib/data-viz.js'), 'DataViz module missing')
-    assert.ok(generated.includes('payloadCSV(payload)'), 'bridge CSV does not use DataViz')
-    for (const token of ['zen/zen.css', 'zen/components/', 'ZenUI', 'data-zen-select']) {
-      assert.ok(!generated.includes(token), `OMM style migration leaked back into the page: ${token}`)
+    // A second migration must fail loudly on a stale anchor, never no-op silently.
+    const twice = spawnSync(python, [migrate, '--root', out], { encoding: 'utf8' })
+    assert.notEqual(twice.status, 0, 'migration must refuse an already migrated artifact')
+    assert.match(twice.stderr, /anchor count=0/)
+
+    const page = normalize(committed)
+    for (const token of ['zen/zen.css', 'zen/products/visualization.css',
+      'data-omm-app="visualization"', 'ZenUI', 'data-zen-select']) {
+      assert.ok(page.includes(token), `OMM migration missing ${token}`)
+    }
+    for (const token of ['<style>', 'function applyRadius()', 'radiusrow', 'zenviz.radius',
+      'class="zen-select', 'zenchange', 'id="preview-modal"']) {
+      assert.ok(!page.includes(token), `legacy private shell leaked back: ${token}`)
+    }
+    // Functional fixes from the shared core must survive the migration.
+    for (const token of ['function parseRows', 'payloadCSV(payload)', 'save-review-btn',
+      'lib/data-viz.js']) {
+      assert.ok(page.includes(token), `functional fix missing: ${token}`)
     }
   } finally {
     rmSync(out, { recursive: true, force: true })

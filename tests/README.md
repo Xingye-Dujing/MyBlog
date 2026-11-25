@@ -2,10 +2,12 @@
 
 全部离线运行，不修改用户数据，也不启动后台服务。
 
-图表页 `public/omm-visualization.html` 由共享仓库 `third_party/zenviz-core`
-生成：**改图表功能请改 core 后运行 `python third_party/zenviz-core/build.py
---product omm --root .`，不要直接编辑生成物**；`test_zenviz_core_sync.mjs`
-会逐字比对，防止两边（OMM / 采析绘）再次漂移。
+图表页 `public/omm-visualization.html` 先由共享仓库 `third_party/zenviz-core`
+生成，再经 OMM 专属迁移处理：**改图表功能请改 core，然后依次运行
+`python third_party/zenviz-core/build.py --product omm --root .` 和
+`python tools/migrate_omm_visualization.py --root .`，不要直接编辑生成物**
+（迁移规则在 `tools/omm_migration.json`，可用 `--check` 校验）；
+`test_zenviz_core_sync.mjs` 会重新生成并迁移后逐字比对，防止两边（OMM / 采析绘）再次漂移。
 
 ## 运行
 

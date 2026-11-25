@@ -46,7 +46,7 @@ Run from the repo root. Requires Node `^20.19.0 || >=22.12.0` and Python 3.10+.
 - Never hand-edit generated artifacts. Edit the source, regenerate, then run the sync guard.
 - `public/json-specs/format-registry.json` generates `omm_formats_generated.py` and both `formats.generated.md` copies: `python public/tools/gen_formats.py`.
 - `public/json-specs/*.md` must be byte-identical to `public/agent_workspace/omm_knowledge/*.md`; every spec must be indexed in `public/json-specs/README.md`.
-- Chart page source is `third_party/zenviz-core/profiles/omm`; regenerate with `python third_party/zenviz-core/build.py --product omm --root .`. Run `git submodule update --init` before chart work.
+- Chart page source is `third_party/zenviz-core/profiles/omm`; regenerate with `python third_party/zenviz-core/build.py --product omm --root .`, then apply the OMM-only migration with `python tools/migrate_omm_visualization.py --root .`. The shared core stays product-neutral; migration rules live in `tools/omm_migration.json`. Verify with `python tools/migrate_omm_visualization.py --root . --check`. Run `git submodule update --init` before chart work.
 - A new shared module must be added to `SHARED_MODULES` in `tests/product_guard.py`; `offline.py copy_shared_lib` stages `public/lib/` wholesale.
 - Bump the product `version` when its page changes, or suite `VERSION` when a `SHARED_MODULES` file changes. Also update default tags in `.github/workflows/macos-build.yml` and `public/desktop/release/*`.
 - After a version bump, run `python public/desktop/build_plugins.py` before `product_guard.py --check`; `public/dist/catalog.json` is gitignored and stale on a fresh clone.

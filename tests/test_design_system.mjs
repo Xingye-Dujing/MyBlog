@@ -11,9 +11,6 @@ const products = [
   'planner', 'redact', 'search', 'visualization', 'writer', 'video', 'table',
   'zencard', 'zenflow', 'zenclip', 'zenreview', 'zenbackup',
 ]
-// visualization is generated from the shared zenviz-core and deliberately keeps its
-// pre-migration inline styling; every other product stays under the ZEN design system.
-const CORE_GENERATED = new Set(['visualization'])
 
 test('规范间距、投影、遮罩与浮层层级令牌均有浅深真源', () => {
   const tokens = read('public/zen/foundation/tokens.css')
@@ -54,7 +51,7 @@ test('设计系统文档齐备且可索引', () => {
 })
 
 test('每个产品只通过统一入口与自身产品样式接入', () => {
-  for (const id of products.filter((id) => !CORE_GENERATED.has(id))) {
+  for (const id of products) {
     const html = read(`public/omm-${id}.html`)
     assert.ok(html.includes('zen/zen.css'), `${id} 未引入统一入口`)
     const cssPath = `public/zen/products/${id}.css`
@@ -68,7 +65,7 @@ test('每个产品只通过统一入口与自身产品样式接入', () => {
 })
 
 test('每个产品入口显式声明 data-omm-app 身份', () => {
-  for (const id of [...products.filter((id) => id !== 'hub' && !CORE_GENERATED.has(id)), 'lambda']) {
+  for (const id of [...products.filter((id) => id !== 'hub'), 'lambda']) {
     const html = read(id === 'lambda' ? 'public/index.html' : `public/omm-${id}.html`)
     assert.ok(html.includes(`data-omm-app="${id}"`), `${id} 缺少显式产品身份`)
   }
@@ -101,7 +98,7 @@ test('所有产品统一接入 OMM-ZEN UI 核心组件（可选件按需加载�
     'zen/components/shortcuts.js',
     'zen/components/index.js',
   ]
-  const all = [...products.filter((id) => !CORE_GENERATED.has(id)), 'hub']
+  const all = [...products, 'hub']
   for (const id of all) {
     const html = read(`public/omm-${id}.html`)
     for (const asset of required) {
@@ -146,7 +143,7 @@ test('ZEN 界面圆角只允许共享令牌或语义圆形', () => {
   files.push('public/lib/zen-link.js', 'public/omm-mdforge.html', 'public/index.html')
   for (const name of readdirSync(new URL('public/', ROOT))) {
     const file = String(name).replaceAll('\\\\', '/')
-    if (/^omm-[^/]+\.html$/.test(file) && !CORE_GENERATED.has(file.slice(4, -5))) files.push(`public/${file}`)
+    if (/^omm-[^/]+\.html$/.test(file)) files.push(`public/${file}`)
   }
   // third_party/zenviz-core/core/zenviz.css is the shared chart-studio stylesheet,
   // not a ZEN product surface; its radius belongs to the shared core's own contract.
@@ -210,7 +207,7 @@ test('产品不再使用浏览器原生弹窗', () => {
 
 test('产品页不内联样式，视觉资产全部来自 zen/', () => {
   const files = [
-    ...products.filter((id) => !CORE_GENERATED.has(id)).map((id) => `public/omm-${id}.html`),
+    ...products.map((id) => `public/omm-${id}.html`),
     'public/index.html',
   ]
   for (const file of files) {
