@@ -28,13 +28,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>所思所想</title>
     <link rel="icon" href="/icon-writer.ico" type="image/x-icon" />
-    <script src="vendor/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="vendor/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="vendor/mathjax/3/tex-svg.js"></script>
-    <script src="zen/canvas/layout.js"></script>
-    <script src="zen/canvas/engine.js"></script>
     <script>
-      MathJax = {
+      // MathJax 3 must read its configuration before tex-svg.js boots; assigning
+      // window.MathJax after the script starts replaces the live startup object.
+      window.MathJax = {
         tex: {
           inlineMath: [
             ['$', '$'],
@@ -53,6 +50,11 @@
         },
       }
     </script>
+    <script src="vendor/mathjax/3/tex-svg.js"></script>
+    <script src="vendor/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="vendor/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="zen/canvas/layout.js"></script>
+    <script src="zen/canvas/engine.js"></script>
     <link rel="stylesheet" href="vendor/fonts/literata-sub.css" />
 
 
@@ -1932,7 +1934,6 @@
           panY: 0,
           lang: 'zh',
           connections: [],
-          connIdCounter: 0,
           selectedConnId: null,
           selectedNodeIds: new Set(),
           selectionPrimaryId: null,
@@ -1958,15 +1959,11 @@
           switchPromise: null,
         }
 
-        // 连线集合直接由共享画布持有；产品代码对 AppState.connections 的
-        // 读写就是引擎状态的读写，不再有第二份需要同步的副本。
+        // 连线集合只有一个主人：共享画布。产品代码只读这个视图，
+        // 所有写入统一走 ConnectionManager.replace / 引擎的连线方法。
         Object.defineProperty(AppState, 'connections', {
           configurable: true,
-          get() { return ZenWriterCanvas ? ZenWriterCanvas.state.connections : (this._connections || []) },
-          set(list) {
-            if (ZenWriterCanvas) ZenWriterCanvas.state.connections = list || []
-            else this._connections = list || []
-          },
+          get() { return ZenWriterCanvas.state.connections },
         })
 
         const DOM = {
@@ -5371,21 +5368,24 @@
                   ? 'bottom'
                   : 'top'
             }
-            nodesAll.forEach((n) => n.remove())
+            const remaining = []
             const reattach = []
-            AppState.connections = AppState.connections.filter((c) => {
+            AppState.connections.forEach((c) => {
               const fin = ids.has(c.from)
               const tin = ids.has(c.to)
-              if (fin && tin) return false // 内部线已随子画布走
-              if (!fin && !tin) return true // 与本次提取无关
-              if (!refId) return false // 兜底失败只能丢弃
+              if (fin && tin) return // 内部线已随子画布走
+              if (!fin && !tin) {
+                remaining.push(c)
+                return
+              }
+              if (!refId) return // 兜底失败只能丢弃
               const otherId = fin ? c.to : c.from
               const otherEl = document.getElementById(otherId)
               let rp = fin ? 'left' : 'right'
               if (otherEl && refNode) {
                 rp = nearestPort(centerOf(refNode), centerOf(otherEl))
               }
-              const nc = { id: c.id, route: undefined, routeHint: undefined }
+              const nc = { id: c.id }
               if (fin) {
                 nc.from = refId
                 nc.fromPort = rp
@@ -5398,12 +5398,10 @@
                 nc.toPort = rp
               }
               reattach.push(nc)
-              return false
             })
-            reattach.forEach((nc) => AppState.connections.push(nc))
-            SelectionManager.clear()
+            nodesAll.forEach((n) => ZenWriterCanvas.removeNode(n.id))
+            ConnectionManager.replace(remaining.concat(reattach))
             NodeManager.refreshRefNodes()
-            ConnectionManager.renderAll()
             if (window.AlignManager) window.AlignManager.scheduleRefresh()
             debouncedAutoSave(true)
             UIManager.renderDocList() // 树形视图及时显示新子画布
@@ -5537,14 +5535,12 @@
                 }
                 rebuilt.push(Object.assign({}, c, upd))
               })
-              AppState.connections = rebuilt
+              ConnectionManager.replace(rebuilt)
               // 删除旧节点
-              members.forEach((n) => n.remove())
+              members.forEach((n) => ZenWriterCanvas.removeNode(n.id))
             } finally {
               History.applying = false
             }
-            SelectionManager.clear()
-            ConnectionManager.renderAll()
             UIManager.updateStats()
             ImageManager.gc()
             debouncedAutoSave(true)
@@ -5624,13 +5620,11 @@
                   }),
                 )
               })
-              AppState.connections = rebuilt
-              node.remove()
+              ConnectionManager.replace(rebuilt)
+              ZenWriterCanvas.removeNode(node.id)
             } finally {
               History.applying = false
             }
-            SelectionManager.clear()
-            ConnectionManager.renderAll()
             UIManager.updateStats()
             debouncedAutoSave(true)
             notify(t('notify.split', created.length))
@@ -5653,8 +5647,7 @@
             Persistence.cancelTimer()
             const hidden = others.map((n) => ({ n: n, display: n.style.display }))
             hidden.forEach((h) => (h.n.style.display = 'none'))
-            AppState.connections = keep
-            ConnectionManager.renderAll()
+            ConnectionManager.replace(keep)
             try {
               const canvas = await Exporter._captureCanvas()
               const link = document.createElement('a')
@@ -5671,8 +5664,7 @@
               notify(t('notify.pngExportFailed', err.message))
             } finally {
               hidden.forEach((h) => (h.n.style.display = h.display))
-              AppState.connections = savedConns
-              ConnectionManager.renderAll()
+              ConnectionManager.replace(savedConns)
               History.applying = false
             }
           },
@@ -6283,11 +6275,8 @@
           clearAll() {
             showConfirm(t('confirm.purgeAll')).then((confirmed) => {
               if (!confirmed) return
-              getNodes().forEach((n) => n.remove())
-              SelectionManager.clear()
+              ZenWriterCanvas.clear()
               ImageManager.gc()
-              AppState.connections = []
-              ConnectionManager.renderAll()
               UIManager.updateStats()
               debouncedAutoSave(true)
               notify(t('notify.allCleared'))
@@ -6704,9 +6693,10 @@
         // 10. CONNECTION MANAGER
         // ================================================================
         const ConnectionManager = {
-          // 连线渲染与几何全部来自共享画布；这里只做委托。
+          // 连线的读写与几何全部来自共享画布；这里只做委托。
           renderAll() { ZenWriterCanvas.renderConnections() },
-          clearAll() { ZenWriterCanvas.replaceConnections([]) },
+          replace(list) { ZenWriterCanvas.replaceConnections(list, { change: false }) },
+          clearAll() { this.replace([]) },
           getPortPosition(node, portType) {
             return window.ZenCanvas.geometry.getPortPosition(node, portType)
           },
@@ -11197,7 +11187,6 @@
               // 撤销要能连涂鸦一起回滚
               doodles: data.doodles,
               nodeCounter: AppState.nodeCounter,
-              connIdCounter: AppState.connIdCounter,
             }
           },
 
@@ -11360,14 +11349,12 @@
               NodeBorder.close()
               NodeTypeManager.close()
               AppState.ctxNode = null
-              getNodes().forEach((n) => n.remove())
-              SelectionManager.clear()
+              // 整段重建必须让共享画布一起清场：保留旧节点记录会让
+              // adoptNode 命中失效 DOM，连线按旧坐标画到画布外。
+              ZenWriterCanvas.clear()
               // 撤销可能把带图的节点删掉，回收没人引用的资产字节
               ImageManager.gc()
-              AppState.connections = []
-              AppState.connIdCounter = 0
               AppState.nodeCounter = 0
-              AppState.selectedConnId = null
               ;(snap.nodes || []).forEach((n) => {
                 NodeManager.createNodeAt(
                   parseFloat(n.x) || 0,
@@ -11384,18 +11371,8 @@
               // 撤销快照里也可能带孤儿连线，同样过滤
               const knownIdsR = new Set((snap.nodes || []).map((n) => n && n.id).filter(Boolean))
               const saneR = NodeManager._saneConnections(snap.connections, knownIdsR)
-              AppState.connections = saneR.kept.map((c) => ({
-                from: c.from,
-                to: c.to,
-                fromPort: c.fromPort || 'bottom',
-                toPort: c.toPort || 'top',
-                route: c.route === 'elbow' ? 'elbow' : undefined,
-                routeHint: c.route === 'elbow' ? c.routeHint : undefined,
-                id: 'conn-' + ++AppState.connIdCounter,
-              }))
-              AppState.connIdCounter = Math.max(AppState.connIdCounter, snap.connIdCounter || 0)
+              ConnectionManager.replace(saneR.kept)
 
-              ConnectionManager.renderAll()
               restoreCollapsedStates()
               UIManager.updateStats()
               UIManager.applyNodeBg()
@@ -12507,12 +12484,10 @@
               // 否则关浮层时会对一个已经不在 DOM 里的节点写样式。
               NodeBorder.close()
               NodeTypeManager.close()
-              getNodes().forEach((n) => n.remove())
-              SelectionManager.clear()
-              AppState.connections = []
-              AppState.connIdCounter = 0
+              // 切画布是整段重建：必须清空共享引擎的旧节点记录，
+              // 否则 adoptNode 会命中已移除的 DOM，连线全部画到原点。
+              ZenWriterCanvas.clear()
               AppState.nodeCounter = 0
-              AppState.selectedConnId = null
               // 收笔：切画布时笔可能还按着，否则这半截笔迹会被算到新画布头上
               DoodleManager.abort()
                 ;(doc.nodes || []).forEach((n) => {
@@ -12531,15 +12506,7 @@
               // 这些连线画不出来，留着只会越积越多，得明确丢掉并告知用户。
               const knownIds = new Set((doc.nodes || []).map((n) => n && n.id).filter(Boolean))
               const sane = NodeManager._saneConnections(doc.connections, knownIds)
-              AppState.connections = sane.kept.map((c) => ({
-                from: c.from,
-                to: c.to,
-                fromPort: c.fromPort || 'bottom',
-                toPort: c.toPort || 'top',
-                route: c.route === 'elbow' ? 'elbow' : undefined,
-                routeHint: c.route === 'elbow' ? c.routeHint : undefined,
-                id: 'conn-' + ++AppState.connIdCounter,
-              }))
+              ConnectionManager.replace(sane.kept)
 
               idx.activeId = id
               // 已在 Persistence 事务链内部，直接写索引（再排队会死锁）
@@ -14159,14 +14126,10 @@
                 const node = target.closest('.node')
                 if (node) {
                   const id = node.id
-                  AppState.connections = AppState.connections.filter(
-                    (c) => c.from !== id && c.to !== id,
-                  )
                   // 浮层还指着这个即将消失的节点，先断开引用
                   if (NodeBorder._node === node) NodeBorder.close()
                   if (NodeTypeManager._node === node) NodeTypeManager.close()
-                  node.remove()
-                  ConnectionManager.renderAll()
+                  ZenWriterCanvas.removeNode(id)
                   UIManager.updateStats()
                   ImageManager.gc()
                   debouncedAutoSave(true)
@@ -14456,11 +14419,8 @@
                 return
               }
               if (AppState.selectedConnId) {
-                AppState.connections = AppState.connections.filter(
-                  (c) => c.id !== AppState.selectedConnId,
-                )
-                AppState.selectedConnId = null
-                ConnectionManager.renderAll()
+                e.preventDefault()
+                ZenWriterCanvas.removeConnection(AppState.selectedConnId)
                 debouncedAutoSave(true)
                 notify(t('notify.connectionDeleted'))
               }
@@ -14630,6 +14590,11 @@
             minScale: CONFIG.MIN_SCALE,
             maxScale: CONFIG.MAX_SCALE,
             adopt: { workspace: DOM.workspace, inner: DOM.canvasInner, svg: DOM.svgLayer },
+            // 引擎驱动的改动（拖拽/缩放/连线/删除）也要进撤销栈并落盘；
+            // 整段重建期间由 applying/frozen 拦住，避免记录半张画布。
+            onChange() {
+              if (!History.applying && !Persistence.frozen()) debouncedAutoSave(true)
+            },
             nodeTypes: ['text', 'todo', 'group', 'markdown', 'math', 'image', 'canvas'].reduce(
               (types, type) => ((types[type] = { label: type }), types),
               {},
@@ -14704,15 +14669,7 @@
                 DoodleManager.load(doc.doodles)
                 const knownIds = new Set((doc.nodes || []).map((n) => n && n.id).filter(Boolean))
                 const sane = NodeManager._saneConnections(doc.connections, knownIds)
-                AppState.connections = sane.kept.map((c) => ({
-                  from: c.from,
-                  to: c.to,
-                  fromPort: c.fromPort || 'bottom',
-                  toPort: c.toPort || 'top',
-                  route: c.route === 'elbow' ? 'elbow' : undefined,
-                  routeHint: c.route === 'elbow' ? c.routeHint : undefined,
-                  id: 'conn-' + ++AppState.connIdCounter,
-                }))
+                ConnectionManager.replace(sane.kept)
                 if (sane.dropped) {
                   console.warn('[ZenWriter] dropped ' + sane.dropped + ' dangling connections')
                 }

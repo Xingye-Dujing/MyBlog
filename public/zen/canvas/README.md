@@ -44,6 +44,8 @@ zenflow 已经验证过；框架只调用，不复制。布局算法改动同样
 
 **刻意没有抽走的 writer 私有业务**：文档列表、图片资产管理、MathJax、涂鸦、
 云同步、i18n、确认弹窗。它们通过依赖注入点接进来，而不是写死在核心里。
+共享画布只保证重建后正文容器在 DOM 中且尺寸可读；公式排版由产品在自己的
+`.node-content` 上执行，且 `window.MathJax` 配置必须先于 `tex-svg.js` 加载完成。
 
 ## 3. 关键设计
 
@@ -75,6 +77,18 @@ zenflow 已经验证过；框架只调用，不复制。布局算法改动同样
    `--accent-green`（选中/连线），`--radius` 默认 0，1px 线框、hover 才显头部、
    圆点端口全部继承。对其他产品线只做变量回退（`--line/--panel/--dim`），
    但任何产品不得覆盖成与 writer 不同的圆角或强调色。
+8. **连线交互单一归属**：`.conn-line` 只显示、不接收指针事件；`.conn-delete-hit`
+   是唯一交互层，click 删除。工作区框选的 `pointerdown` 遇到 `.conn-line` /
+   `.conn-delete-hit` 必须直接放行，且绝不能抢指针捕获——一旦捕获，click 会重定向到
+   工作区，writer / table / video 的连线删除会一起失效。连线选中只走
+   `selectConnection()` API 与键盘流程，不在可见路径上重复挂 click。
+9. **批量重建由引擎清场**：切画布、撤销回放、清空画布只能调 `canvas.clear()`，
+   再逐节点 `adoptNode()` / `addNode()`；连线整体写入只能走 `replaceConnections()`，
+   连线 id 由引擎统一生成，产品不得另设计数器。产品若直接移除 DOM 或改
+   `state.connections`，adopt 会命中失效的旧节点记录，连线按旧坐标绘制并看起来丢失。
+10. **变更必须回灌产品历史**：引擎的拖拽 / 缩放 / 连线增删通过 `onChange` 通知产品，
+    产品在那里统一进撤销栈并落盘；整段重建时用 `applying/frozen` 之类的闸门挡住，
+    不要把半张画布记进历史。
 
 ## 4. 最小接入示例
 

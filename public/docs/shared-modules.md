@@ -62,6 +62,14 @@ Hub 只接受 `zenbackup` 来源，恢复按 `maskedPaths` 合并当前设备敏
 - writer 也跑在 `ZenCanvas` 上：`adopt` 接管其原有 DOM，`adoptNode()` 接管已渲染的节点；
   选择、连线、节点拖拽/缩放、框选、右键拖动、视口换算与适应视野与 table/video 共用同一套引擎，
   产品不再保留第二套 SelectionManager / ConnectionManager / fitView 实现。
+- **连线交互只有一个入口**：`.conn-line` 只负责显示（`pointer-events:none`），
+  `.conn-delete-hit` 是唯一可点击层，click 直接删除。框选的 `pointerdown` 必须放行连线，
+  更不能在工作区上 `setPointerCapture()`，否则 click 会被重定向，所有画布的连线都删不掉。
+  连线选择只通过 `selectConnection()` API / 键盘流程，不在可见路径上再挂一份 click。
+- **整段重建必须走引擎清场**：切画布、撤销回放、清空等批量重建只能调用
+  `canvas.clear()`，再逐个 `adoptNode()`；连线只能用 `replaceConnections()`（产品侧统一委托）
+  写入，id 也由引擎生成。直接 `node.remove()` 或改写 `state.connections` 会让 adopt
+  命中已失效的旧节点记录，连线按旧坐标画到画布外，表现为“载入后连线丢失”。
 - **右键菜单单一归属**：引擎默认用 `ZenUI.menu` 弹出菜单；自带富菜单的产品传
   `contextMenu:false`，由自己的 `ZenUI.contextMenu` 弹唯一一份菜单，并把“全选/适应/排布”
   等画布动作接到引擎方法上。共享浮层层让两类菜单互相关闭，禁止两个菜单同时出现；
@@ -74,7 +82,12 @@ Hub 只接受 `zenbackup` 来源，恢复按 `maskedPaths` 合并当前设备敏
 - **视口换算以共享层为真源**：`fitView()` / `focusNode()` / `screenToWorld()` 等必须扣除
   内层画布在工作区里的布局原点（`inner.offsetLeft/offsetTop`），按节点包围盒与视口中心
   计算，产品不得再用 `--menu-h` 之类的私有偏移把内容挪离屏幕中心。
+- 引擎驱动的改动（拖拽、缩放、连线增删、删除节点）必须接 `onChange`：产品在那里
+  统一进撤销栈并落盘，重建期间用 `applying/frozen` 拦住，禁止记录半张画布。
 - 产品自己的正文渲染、图片、涂鸦、文档、云同步与滚轮/触控手势仍留在产品层。
+  MathJax 属于正文渲染：共享画布只负责节点正文容器与重建时机，不接管公式排版；
+  配置必须在 `tex-svg.js` 之前写入 `window.MathJax`，脚本启动后再赋值会覆盖活的
+  startup 对象，导致 `typesetPromise` 消失、公式只显示原始 `$$...$$`。
 
 ## 新增共享模块的规则
 

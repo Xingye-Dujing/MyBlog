@@ -160,3 +160,12 @@ test('Writer 整库快照收集 link 资产，导入时重映射且缺资产明�
   assert.match(src, /previousAssets\.filter\(Boolean\)/)
   assert.doesNotMatch(src, /for \(const srcId of Object\.keys\(obj\.docs\)[\s\S]{0,1600}?ZWStore\.writeDoc\(id/)
 })
+
+test('MathJax 配置在 tex-svg.js 启动前安装', () => {
+  const configAt = src.indexOf('window.MathJax = {')
+  const texAt = src.indexOf('src="vendor/mathjax/3/tex-svg.js"')
+  assert.notEqual(configAt, -1, '缺少 MathJax 配置')
+  assert.notEqual(texAt, -1, '缺少 MathJax 引擎脚本')
+  assert.ok(configAt < texAt, 'MathJax 配置必须在 tex-svg.js 之前')
+  assert.doesNotMatch(src, /<script src="vendor\/mathjax\/3\/tex-svg\.js"><\/script>\s*<script>\s*MathJax = /)
+})

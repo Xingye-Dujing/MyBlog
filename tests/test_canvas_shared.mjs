@@ -72,7 +72,10 @@ class FakeElement {
     return child
   }
   remove() { if (this.parentNode) this.parentNode.removeChild(this) }
-  setAttribute(name, value) { this.attributes[name] = String(value) }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value)
+    if (name === 'class') this.className = String(value)
+  }
   getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) ? this.attributes[name] : null }
   removeAttribute(name) { delete this.attributes[name] }
   hasAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attributes, name) }
@@ -167,7 +170,7 @@ function canvasContext() {
   }
 }
 
-function makeCanvas(ZenCanvas) {
+function makeCanvas(ZenCanvas, flushRaf) {
   const selections = []
   let inspectorId = null
   const mount = new FakeElement('div')
@@ -186,7 +189,7 @@ function makeCanvas(ZenCanvas) {
       inspectorId = ids.length === 1 ? ids[0] : null
     },
   })
-  return { canvas, selections, inspectorId: () => inspectorId }
+  return { canvas, selections, inspectorId: () => inspectorId, flushRaf }
 }
 
 function pointer(target, type, init = {}) {
@@ -345,6 +348,28 @@ test('clearSelection and selectConnection also clear the DOM selected state', ()
   assert.equal(canvas.getNodeElement('note-2').classList.contains('selected'), false)
 })
 
+test('connection hit keeps selection and deletes on click without stealing pointer capture', () => {
+  const { canvas: ZenCanvas, flushRaf } = canvasContext()
+  const { canvas } = makeCanvas(ZenCanvas, flushRaf)
+  canvas.addNode('note', { text: 'A' })
+  canvas.addNode('note', { text: 'B' })
+  canvas.select('note-1')
+  canvas.addConnection('note-1', 'note-2')
+  flushRaf()
+
+  const hit = canvas.svg.querySelector('.conn-delete-hit')
+  assert.ok(hit)
+  let captured = 0
+  canvas.workspace.setPointerCapture = () => { captured++ }
+  pointer(canvas.workspace, 'pointerdown', { target: hit, clientX: 10, clientY: 10 })
+  assert.equal(captured, 0, 'pointerdown on a connection must not capture the workspace')
+  assert.deepEqual(JSON.parse(JSON.stringify(canvas.getSelection())), ['note-1'])
+
+  hit.dispatchEvent({ type: 'click', stopPropagation() {} })
+  assert.equal(canvas.getConnections().length, 0)
+  assert.equal(canvas.state.selectedConnId, null)
+})
+
 test('adopt mode reuses product DOM for the same interaction engine', () => {
   const { canvas: ZenCanvas } = canvasContext()
   const mount = new FakeElement('div')
@@ -408,6 +433,17 @@ test('Writer connection layer reuses the shared canvas SVG styles', () => {
   assert.doesNotMatch(canvasCss, /#svg-layer/)
   assert.match(canvasCss, /\.zc-svg-layer \.conn-line \{[\s\S]*?stroke: var\(--conn-color\)/)
   assert.match(writerCss, /body\.focus-mode #svg-layer \.conn-line/)
+})
+
+test('Writer rebuilds route through the shared canvas instead of mutating its state', () => {
+  assert.doesNotMatch(writerHtml, /connIdCounter/)
+  assert.doesNotMatch(writerHtml, /AppState\.connections\s*=/)
+  assert.doesNotMatch(engineSource, /path\.addEventListener\('click'/)
+  assert.match(engineSource, /t\.closest\('\.node, \.node-port, \.zenui-popmenu, \.conn-line, \.conn-delete-hit'\)/)
+  assert.match(writerHtml, /ZenWriterCanvas\.clear\(\)/)
+  assert.match(writerHtml, /ConnectionManager\.replace\(sane\.kept\)/)
+  assert.match(writerHtml, /ConnectionManager\.replace\(saneR\.kept\)/)
+  assert.match(writerHtml, /onChange\(\) \{[\s\S]*?History\.applying && !Persistence\.frozen\(\)/)
 })
 
 test('removeNode and clear publish empty selection so inspectors drop dead bindings', () => {

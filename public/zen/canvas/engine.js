@@ -1192,6 +1192,9 @@
       if (!isNaN(num) && num > self.connSeq) self.connSeq = num
       self.state.connections.push(conn)
     })
+    if (this.state.selectedConnId && !this.state.connections.some(function (c) {
+      return c.id === self.state.selectedConnId
+    })) this.state.selectedConnId = null
     this.renderConnections()
     replaced.forEach(function (c) { self.bus.emit('disconnect', c) })
     this.state.connections.forEach(function (c) { self.bus.emit('connect', c) })
@@ -1266,14 +1269,9 @@
       var path = svgEl('path', 'conn-line' + (self.state.selectedConnId === conn.id ? ' selected' : ''))
       path.dataset.connId = conn.id
       path.setAttribute('d', d)
-      /* The visible stroke is selectable; Delete/Backspace then removes it.
-         The transparent hit path below still removes on a direct click. */
-      path.addEventListener('click', function (e) {
-        e.stopPropagation()
-        self.selectConnection(conn.id)
-      })
       self.svg.appendChild(path)
 
+      // 唯一的连线交互层：可见路径只负责显示，透明热区负责点击删除。
       var hit = svgEl('path', 'conn-delete-hit')
       hit.dataset.connId = conn.id
       hit.setAttribute('d', d)
@@ -2154,7 +2152,9 @@
       if (e.pointerType === 'touch' && self.state.isPanning) return
       var t = e.target
       if (!t || !t.closest) return
-      if (t.closest('.node') || t.closest('.node-port') || t.closest('.zenui-popmenu')) return
+      // 连线热区由自己的 click 处理；这里不能抢指针捕获，否则 click 会被
+      // 重定向到工作区，所有产品的连线点击删除都会失效。
+      if (t.closest('.node, .node-port, .zenui-popmenu, .conn-line, .conn-delete-hit')) return
       ws.focus()
       e.preventDefault()
       if (ws.setPointerCapture) ws.setPointerCapture(e.pointerId)
