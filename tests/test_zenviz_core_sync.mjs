@@ -32,16 +32,18 @@ test('omm-visualization.html matches the shared core generator', (t) => {
       'regenerate the file with build.py instead of editing it by hand',
     )
     const generated = normalize(committed)
-    assert.ok(!generated.includes('id="preview-modal"'), 'generated page still contains the migrated preview shell')
-    assert.ok(!generated.includes("$('#preview-modal').classList.contains('open')"), 'Escape still queries the removed preview shell')
-    assert.ok(!generated.includes('zenchange'), 'private select event remains')
-    assert.ok(!generated.includes('class="zen-select'), 'private select markup remains')
-    assert.ok(generated.includes('data-zen-select'), 'shared select markup missing')
-    assert.ok(generated.includes('data-select-slot'), 'multi-value roles lost their shared-select slots')
-    assert.ok(!generated.includes('data-multiple='), 'native multiple select is not supported by the shared trigger')
-    assert.ok(generated.includes('ZenUI.select.enhance'), 'shared select enhancement missing')
+    assert.ok(generated.includes('<style>'), 'shared CSS must be inlined, not delegated to an external stylesheet')
+    assert.ok(generated.includes('function applyRadius()'), 'global radius missing')
+    assert.ok(generated.includes("['radiusrow', '圆角']"), 'radius control missing')
+    assert.ok(generated.includes('function parseRows'), 'hardened CSV parser missing')
+    assert.ok(generated.includes('class="zen-select'), 'private select markup missing')
+    assert.ok(generated.includes('zenchange'), 'private select event missing')
+    assert.ok(generated.includes('id="preview-modal"'), 'preview shell missing')
     assert.ok(generated.includes('lib/data-viz.js'), 'DataViz module missing')
     assert.ok(generated.includes('payloadCSV(payload)'), 'bridge CSV does not use DataViz')
+    for (const token of ['zen/zen.css', 'zen/components/', 'ZenUI', 'data-zen-select']) {
+      assert.ok(!generated.includes(token), `OMM style migration leaked back into the page: ${token}`)
+    }
   } finally {
     rmSync(out, { recursive: true, force: true })
   }

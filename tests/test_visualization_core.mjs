@@ -398,7 +398,9 @@ test('ECharts 重绘不再累积 resize 监听，Apex 版本与 vendor 一致', 
   assert.ok(!renderECharts.includes("addEventListener('resize'"))
   assert.equal((core.match(/window\.addEventListener\('resize'/g) || []).length, 1)
   assert.match(core, /apexcharts:\s*\{[\s\S]*?version: '7\.4\.0'/)
-  assert.doesNotMatch(core, /zenviz\.radius|changeRadius|applyRadius|radiusrow/)
+  assert.match(core, /zenviz\.radius/)
+  assert.match(core, /function applyRadius\(\)/)
+  assert.match(core, /radiusrow/)
 })
 
 test('送复盘经 OMMShare.publishRecord 写入 documents，桌面不写本地 origin', async () => {
@@ -507,5 +509,5 @@ test('图表数据 palette 与 ramp 集中共享，界面色读取 ZEN 令牌', 
   assert.match(extractFunction(core, 'chartPaperColor'), /--zen-paper/)
   assert.doesNotMatch(core, /'#151515'|'#ffffff'|'rgba\(21,21,21/)
   const css = readFileSync(new URL('../third_party/zenviz-core/core/zenviz.css', import.meta.url), 'utf8')
-  assert.doesNotMatch(css, /\.palette-preview \.p-(?:mono|culture|science|editorial)-/)
+  assert.match(css, /\.palette-preview \.p-(?:mono|culture|science|editorial)-/)
 })
