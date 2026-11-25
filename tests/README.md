@@ -8,6 +8,8 @@
 `python tools/migrate_omm_visualization.py --root .`，不要直接编辑生成物**
 （迁移规则在 `tools/omm_migration.json`，可用 `--check` 校验）；
 `test_zenviz_core_sync.mjs` 会重新生成并迁移后逐字比对，防止两边（OMM / 采析绘）再次漂移。
+图表页同时带“交互 / LaTeX”视图切换：LaTeX 视图先经本机 `server/latex-serve.py` 编译再在页面内打开 PDF，
+共享守卫会核对切换控件、加载遮罩与产品专属编译 hook 都在。
 
 ## 运行
 

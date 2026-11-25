@@ -53,6 +53,12 @@ test('omm-visualization.html matches the shared core generator plus the OMM migr
       'lib/data-viz.js']) {
       assert.ok(page.includes(token), `functional fix missing: ${token}`)
     }
+    // Both products ship the same view switch; only the compile hook differs.
+    for (const token of ['id="view-interactive"', 'id="view-latex"', 'id="latex-view"',
+      'id="latex-frame"', 'function openLatexView()', 'window.ZenVizTex.compile',
+      'http://127.0.0.1:8123']) {
+      assert.ok(page.includes(token), `view switch piece missing: ${token}`)
+    }
   } finally {
     rmSync(out, { recursive: true, force: true })
   }
