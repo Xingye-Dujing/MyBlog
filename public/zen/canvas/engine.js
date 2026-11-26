@@ -306,6 +306,9 @@
       this.workspace = adopt.workspace
       this.inner = adopt.inner
       this.svg = adopt.svg
+      // 视口换算只认 transform-origin:0 0；接管的 inner 必须带上同一契约，
+      // 否则缩放会绕 inner 自身中心转，适应后节点整体偏移。
+      this.inner.classList.add('zc-canvas-inner')
       this.svg.classList.add('zc-svg-layer')
       this.svg.setAttribute('width', '10000')
       this.svg.setAttribute('height', '10000')
@@ -1354,16 +1357,10 @@
 
   ZenCanvasInstance.prototype.fitView = function (opts) {
     opts = opts || {}
+    if (!this.state.nodes.length) return this.resetView()
     var rect = this.workspace.getBoundingClientRect()
     var origin = this.innerOrigin()
-    var MARGIN = 40
-    if (!this.state.nodes.length) {
-      this.state.scale = 1
-      this.state.panX = rect.width / 2 - origin.x - 300
-      this.state.panY = rect.height / 2 - origin.y - 200
-      this.applyTransform()
-      return this
-    }
+    var margin = typeof opts.margin === 'number' ? Math.max(0, opts.margin) : 40
     var minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
@@ -1381,11 +1378,12 @@
     })
     var cw = Math.max(1, maxX - minX)
     var ch = Math.max(1, maxY - minY)
-    var aw = Math.max(1, rect.width - 2 * MARGIN)
-    var ah = Math.max(1, rect.height - 2 * MARGIN)
+    var aw = Math.max(1, rect.width - 2 * margin)
+    var ah = Math.max(1, rect.height - 2 * margin)
     var fit = Math.min(aw / cw, ah / ch)
     var minScale = typeof opts.minScale === 'number' ? Math.max(0.005, opts.minScale) : this.opts.minScale
-    this.state.scale = Math.min(1, Math.max(minScale, fit))
+    var maxScale = typeof opts.maxScale === 'number' ? opts.maxScale : this.opts.maxScale
+    this.state.scale = clamp(fit, minScale, maxScale)
     this.state.panX = rect.width / 2 - origin.x - ((minX + maxX) / 2) * this.state.scale
     this.state.panY = rect.height / 2 - origin.y - ((minY + maxY) / 2) * this.state.scale
     this.applyTransform()
@@ -1480,8 +1478,15 @@
     this.zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor)
   }
 
+  // 初始世界视图：scale=1，世界原点对齐工作区中心，与 fitView 共用同一套居中公式。
   ZenCanvasInstance.prototype.resetView = function () {
-    this.setView({ scale: 1, panX: 0, panY: 0 })
+    var rect = this.workspace.getBoundingClientRect()
+    var origin = this.innerOrigin()
+    this.state.scale = 1
+    this.state.panX = rect.width / 2 - origin.x
+    this.state.panY = rect.height / 2 - origin.y
+    this.applyTransform()
+    return this
   }
 
   // ---- 布局 -----------------------------------------------------------

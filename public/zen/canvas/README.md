@@ -89,6 +89,12 @@ zenflow 已经验证过；框架只调用，不复制。布局算法改动同样
 10. **变更必须回灌产品历史**：引擎的拖拽 / 缩放 / 连线增删通过 `onChange` 通知产品，
     产品在那里统一进撤销栈并落盘；整段重建时用 `applying/frozen` 之类的闸门挡住，
     不要把半张画布记进历史。
+11. **视口适应只有一个公式**：`fitView(opts)` 用全部节点的世界包围盒，中心对齐工作区中心，
+    缩放取 `clamp(min(可用宽/框宽, 可用高/框高), minScale, maxScale)` —— 允许放大到
+    `maxScale`，不再锁死在 1；留白默认 40px，可用 `opts.margin` 覆盖。空画布走
+    `resetView()`：`scale=1`、世界原点居中。所有视口换算依赖 `transform-origin:0 0`，
+    引擎在自建与 adopt 两种模式下都保证 inner 带 `zc-canvas-inner` 类；产品只配置上下限
+    并落盘，不得私算居中偏移或再写一份缩放。
 
 ## 4. 最小接入示例
 
@@ -131,7 +137,7 @@ zenflow 已经验证过；框架只调用，不复制。布局算法改动同样
 | `addConnection(from,to,fromPort,toPort)` / `replaceConnections(list)` / `removeConnection(id)` / `getConnections()` | 连线 |
 | `setNodeStatus(id, text, state)` | 节点状态徽标（`running/done/error/idle`） |
 | `renderConnections()` / `refreshNode(id)` | 强制重绘 |
-| `screenToWorld / worldToScreen / zoomAt / zoomBy / panBy / fitView / focusNode / setView` | 视口 |
+| `screenToWorld / worldToScreen / zoomAt / zoomBy / panBy / fitView(opts) / focusNode / setView / resetView` | 视口；`fitView` 支持 `minScale / maxScale / margin` |
 | `autoLayout(strategy)` | `smart / layered / force / spine / radial / timeline` |
 | `copySelection / paste / duplicate / deleteSelection / undo / redo` | 编辑 |
 | `toJSON / fromJSON / exportFile` | 持久化 |

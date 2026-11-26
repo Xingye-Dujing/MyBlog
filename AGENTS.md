@@ -50,6 +50,7 @@ Run from the repo root. Requires Node `^20.19.0 || >=22.12.0` and Python 3.10+.
 - A new shared module must be added to `SHARED_MODULES` in `tests/product_guard.py`; `offline.py copy_shared_lib` stages `public/lib/` wholesale.
 - Bump the product `version` when its page changes, or suite `VERSION` when a `SHARED_MODULES` file changes. Also update default tags in `.github/workflows/macos-build.yml` and `public/desktop/release/*`.
 - After a version bump, run `python public/desktop/build_plugins.py` before `product_guard.py --check`; `public/dist/catalog.json` is gitignored and stale on a fresh clone.
+- `build_plugins.py` only refreshes `public/dist/` and `public/build/plugin-dirs/`. Desktop/WebView launches load `public/build/desktop/stage/<id>/` and `.../stage/hub/plugins/<id>/`; after changing a shared module, restage those too with `offline.stage()` / `offline.stage_hub()` (the staging calls in `public/desktop/build_exes.py`, without PyInstaller), or the desktop app keeps running the old engine.
 - `tests/version_baseline.json` is release state. Do not run `--record-baseline` outside a release. Follow `public/desktop/RELEASE.md` for the immutable-tag release flow.
 
 ## Gotchas

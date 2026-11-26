@@ -1016,8 +1016,6 @@
           // 只在偏大时提示一句：每次保存都要整份重写并同步，太大会变慢。
           IMAGE_EMBED_WARN: 4 * 1024 * 1024,
           PORT_HIT_RADIUS: 400,
-          INITIAL_WORLD_X: 0,
-          INITIAL_WORLD_Y: 0,
           // ---- 涂鸦 ----
           // 笔迹存在**世界坐标**里，所以跟节点一样随画布平移缩放。
           DOODLE_COLORS: ['#cc3333', '#cc6600', '#339933', '#3366cc', '#333333'],
@@ -2238,7 +2236,7 @@
               } catch (_) {}
             }
             if (!parsed) {
-              requestAnimationFrame(() => CanvasManager.resetToInitialWorld())
+              requestAnimationFrame(() => ZenWriterCanvas.resetView())
               return
             }
             const keys = [
@@ -2487,7 +2485,7 @@
             Settings.save()
           },
           resetView() {
-            CanvasManager.resetToInitialWorld()
+            ZenWriterCanvas.resetView()
             Settings.save()
             notify(t('notify.viewReset'))
           },
@@ -6715,22 +6713,10 @@
           worldToScreen(x, y) {
             return ZenWriterCanvas.worldToScreen(x, y)
           },
-          resetToInitialWorld() {
-            const rect = DOM.workspace.getBoundingClientRect()
-            AppState.scale = 1
-            AppState.panX = rect.width / 2 - CONFIG.INITIAL_WORLD_X
-            AppState.panY = rect.height / 2 - CONFIG.INITIAL_WORLD_Y
-            CanvasManager.applyTransform()
-          },
-
-          // 适应：包围盒与居中规则只有共享引擎一份，产品只负责落盘。
+          // 适应：包围盒、缩放与居中只有共享引擎一份，产品只负责落盘。
           // opts.minScale 可放宽下限 —— 自动排布用它保证所有节点都可见。
           fitView(opts) {
-            if (getNodes().length === 0) {
-              CanvasManager.resetToInitialWorld()
-            } else {
-              ZenWriterCanvas.fitView(opts)
-            }
+            ZenWriterCanvas.fitView(opts)
             CanvasManager.scheduleViewSave()
           },
 
@@ -12529,7 +12515,7 @@
                 AppState.scale = savedView.scale
                 CanvasManager.applyTransform()
               } else {
-                CanvasManager.resetToInitialWorld()
+                ZenWriterCanvas.resetView()
               }
 
               UIManager.updateStats()
