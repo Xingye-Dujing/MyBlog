@@ -624,6 +624,7 @@
     els.dock = document.getElementById('dock');
     els.launcher = document.getElementById('launcher');
     els.layoutMenu = document.getElementById('layout-menu');
+    els.layoutBtn = document.querySelector('[data-act="layout"]');
     els.notifyPanel = document.getElementById('notify-panel');
     els.tabsMore = document.getElementById('tabs-more');
     els.notifyList = document.getElementById('notify-list');
@@ -3296,12 +3297,18 @@
     renderLauncher(true);
   }
 
+  function placeLayoutMenu() {
+    if (!els.layoutMenu || !els.layoutBtn || !window.ZenUI || !ZenUI.popover) return;
+    ZenUI.popover.place(els.layoutMenu, els.layoutBtn, { align: 'right' });
+  }
+
   function toggleLayoutMenu() {
     var show = els.layoutMenu.hidden;
     closePopovers();
     if (!show) return;
     renderLayoutMenu();
     els.layoutMenu.hidden = false;
+    placeLayoutMenu();
   }
 
   /* ----------------------------------------------------------------- layout */
@@ -4328,6 +4335,7 @@
     closePopovers();
     renderLayoutMenu();
     els.layoutMenu.hidden = false;
+    placeLayoutMenu();
     var save = els.layoutMenu.querySelector('[data-ws="save"]');
     if (save) save.click();
   }
