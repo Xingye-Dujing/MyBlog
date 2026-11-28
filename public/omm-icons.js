@@ -42,7 +42,7 @@
     redact:
       '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z" fill="#ffffff" stroke="' + INK + '"/><path d="M15 3v4h4" fill="none" stroke="' + INK + '"/><path d="M8 12h8M8 16h8" fill="none" stroke="' + INK + '"/><rect x="7" y="10.5" width="10" height="3" fill="#c05a4a" stroke="' + INK + '"/></svg>',
     'refmgr':
-      '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM11 4h7v16h-7z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 8h3M6 11h3M13 8h3M13 11h3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
+      '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c3.5-1.3 7-.7 9 1.2V20c-2-1.9-5.5-2.5-9-1.2z" fill="#e7f1ef" stroke="' + INK + '"/><path d="M21 6c-3.5-1.3-7-.7-9 1.2V20c2-1.9 5.5-2.5 9-1.2z" fill="#d7e9e5" stroke="' + INK + '"/><path d="M12 7.2V20" fill="none" stroke="' + INK + '"/><path d="M18.5 3.5v5.2l-2-1.5-2 1.5V3.5z" fill="' + AMBER + '" stroke="' + INK + '"/><path d="M5.5 10h3M16 10h2.5" fill="none" stroke="' + TEAL + '" stroke-width="1.2"/></svg>',
     search:
       '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="#dcebf2" stroke="' + INK + '"/><path d="M15 15l5.5 5.5" fill="none" stroke="' + BLUE + '" stroke-width="2"/><path d="M8 10.5h5M10.5 8v5" fill="none" stroke="' + AMBER + '" stroke-width="1.6"/></svg>',
     visualization:
