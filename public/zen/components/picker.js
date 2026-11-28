@@ -238,9 +238,9 @@
     var weekStart = Number(config.weekStart()) || 0
     var names = config.weekdays() || []
     var html = '<div class="pk-head">' +
-      '<button class="pk-nav" type="button" data-pick="@nav" data-dir="-1" aria-label="' + esc(l.prevMonth) + '">‹</button>' +
+      '<button class="pk-nav" type="button" data-pick="@nav" data-dir="-1" aria-label="' + esc(l.prevMonth) + '"><svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2L4 6l4 4"/></svg></button>' +
       '<span class="pk-title">' + ctx.y + ' / ' + pad(ctx.m) + '</span>' +
-      '<button class="pk-nav" type="button" data-pick="@nav" data-dir="1" aria-label="' + esc(l.nextMonth) + '">›</button></div>'
+      '<button class="pk-nav" type="button" data-pick="@nav" data-dir="1" aria-label="' + esc(l.nextMonth) + '"><svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></button></div>'
     html += '<div class="pk-grid">'
     for (var w = 0; w < 7; w++) html += '<div class="pk-wd">' + esc(names[w] || '') + '</div>'
     var first = new Date(ctx.y, ctx.m - 1, 1)

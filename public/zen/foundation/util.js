@@ -12,6 +12,20 @@
   'use strict'
   var u = (global.ZenUtil = global.ZenUtil || {})
 
+  /* Inline SVG arrow. One canonical shape set for every product; currentColor
+   * lets shared tokens drive the stroke, so no Unicode icon glyphs are needed. */
+  var ARROW_PATHS = {
+    down: 'M2 4l4 4 4-4', up: 'M2 8l4-4 4 4',
+    left: 'M8 2L4 6l4 4', right: 'M4 2l4 4-4 4',
+    sort: 'M2 5l4-3 4 3M2 7l4 3 4-3',
+    play: 'M3 2l7 4-7 4z', pause: 'M3 2v8M9 2v8',
+  }
+  u.arrow = function (dir) {
+    var d = ARROW_PATHS[dir] || ARROW_PATHS.down
+    return '<svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="' + d + '"/></svg>'
+  }
+
   /* DOM */
   u.byId = function (id) { return document.getElementById(id) }
   u.tpl = function (id) { var t = u.byId(id); return t ? t.innerHTML : '' }

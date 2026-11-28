@@ -418,15 +418,15 @@
     var h = ''
     h += '<span class="mini-label">表格</span>'
     h +=
-      '<div class="se mini" id="tb-doc"><span class="se-v"></span><span class="se-a">▾</span></div>'
+      '<div class="se mini" id="tb-doc"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div>'
     h +=
-      '<div class="se mini" id="tb-col"><span class="se-v"></span><span class="se-a">▾</span></div>'
+      '<div class="se mini" id="tb-col"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div>'
     h +=
-      '<div class="se mini" id="tb-round"><span class="se-v"></span><span class="se-a">▾</span></div>'
+      '<div class="se mini" id="tb-round"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div>'
     h +=
-      '<div class="se mini" id="tb-filter"><span class="se-v"></span><span class="se-a">▾</span></div>'
+      '<div class="se mini" id="tb-filter"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div>'
     h +=
-      '<div class="se mini" id="tb-code"><span class="se-v"></span><span class="se-a">▾</span></div>'
+      '<div class="se mini" id="tb-code"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div>'
     h +=
       '<input type="text" id="tb-q" class="tb-q" autocomplete="off" spellcheck="false" placeholder="检索本列文本" />'
     h += '<span class="spacer"></span>'
@@ -616,11 +616,11 @@
     h +=
       '<span class="tb-pg" data-taction="first"' +
       (ui.page === 0 ? ' disabled' : '') +
-      '>«</span>'
+      '><svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2L4 6l4 4"/></svg></span>'
     h +=
       '<span class="tb-pg" data-taction="prev"' +
       (ui.page === 0 ? ' disabled' : '') +
-      '>‹ 上一页</span>'
+      '><svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2L4 6l4 4"/></svg> 上一页</span>'
     h +=
       '<span>第 ' +
       (ui.page + 1) +
@@ -632,11 +632,11 @@
     h +=
       '<span class="tb-pg" data-taction="next"' +
       (ui.page >= totalPages - 1 ? ' disabled' : '') +
-      '>下一页 ›</span>'
+      '>下一页 <svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span>'
     h +=
       '<span class="tb-pg" data-taction="last"' +
       (ui.page >= totalPages - 1 ? ' disabled' : '') +
-      '>»</span>'
+      '><svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span>'
     h += '</div></div>'
     stage.innerHTML = h
   }
@@ -661,8 +661,8 @@
       ' 行 · 原表第 ' +
       (cur.i + 1) +
       ' 行</span><span class="spacer"></span>' +
-      '<span class="ph-btn" data-taction="prevRow">‹</span>' +
-      '<span class="ph-btn" data-taction="nextRow">›</span></div>'
+      '<span class="ph-btn" data-taction="prevRow"><svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 2L4 6l4 4"/></svg></span>' +
+      '<span class="ph-btn" data-taction="nextRow"><svg class="zen-arrow" viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 2l4 4-4 4"/></svg></span></div>'
     h +=
       '<div class="tb-frow"><div class="tb-fnum">列：' +
       esc(ui.col) +

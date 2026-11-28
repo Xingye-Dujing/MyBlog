@@ -175,6 +175,7 @@
       trigger.disabled = !!select.disabled
       var label = document.createElement('span')
       trigger.appendChild(label)
+      trigger.insertAdjacentHTML('beforeend', global.ZenUtil.arrow('down'))
       wrap.appendChild(trigger)
       select.parentNode.insertBefore(wrap, select)
       wrap.appendChild(select)

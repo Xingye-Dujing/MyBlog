@@ -485,9 +485,9 @@
     var rounds = []
     for (var i = 1; i <= 5; i++) rounds.push({ v: i, label: '第 ' + i + ' 轮' })
     var h =
-      '<div class="fm-row"><div class="fm-lb">数据来源</div><div class="fm-f"><div class="se" id="f-rl-src"><span class="se-v"></span><span class="se-a">▾</span></div></div></div>' +
-      '<div class="fm-row"><div class="fm-lb">轮次</div><div class="fm-f"><div class="se" id="f-rl-round"><span class="se-v"></span><span class="se-a">▾</span></div></div></div>' +
-      '<div class="fm-row"><div class="fm-lb">编码列</div><div class="fm-f"><div class="se" id="f-rl-col"><span class="se-v"></span><span class="se-a">▾</span></div></div></div>' +
+      '<div class="fm-row"><div class="fm-lb">数据来源</div><div class="fm-f"><div class="se" id="f-rl-src"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div></div></div>' +
+      '<div class="fm-row"><div class="fm-lb">轮次</div><div class="fm-f"><div class="se" id="f-rl-round"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div></div></div>' +
+      '<div class="fm-row"><div class="fm-lb">编码列</div><div class="fm-f"><div class="se" id="f-rl-col"><span class="se-v"></span><span class="se-a">' + ZenUtil.arrow('down') + '</span></div></div></div>' +
       '<div class="fm-row"><div class="fm-lb">第二编码者</div><div class="fm-f">' +
       '<span class="ph-btn" id="f-rl-pick">选择 CSV / TXT</span>' +
       '<textarea class="fm-ta" id="f-rl-text" style="min-height:96px" placeholder="每行一条：项目编号, 码号编号或名称&#10;表格示例：1,01　或　1,议题属性&#10;文本示例：片段ID,01"></textarea>' +
