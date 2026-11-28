@@ -1,5 +1,5 @@
 param(
-  [string]$Tag = 'v1.0.58',
+  [string]$Tag = 'v1.0.59',
   [string]$Keep = 'catalog.json'
 )
 # Free space in the Gitee repository.
