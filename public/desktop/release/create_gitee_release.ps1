@@ -1,5 +1,5 @@
 param(
-  [string]$Tag = 'v1.0.56',
+  [string]$Tag = 'v1.0.57',
   [string]$Notes = '',
   [string]$Target = 'production'
 )
