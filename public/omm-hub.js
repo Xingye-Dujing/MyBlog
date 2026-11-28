@@ -659,7 +659,6 @@
     els.timelineList = document.getElementById('timeline-list');
     els.pluginPanel = document.getElementById('plugin-panel');
     els.ppBody = document.getElementById('pp-body');
-    els.ppTitle = document.getElementById('pp-title');
     els.ppStatus = document.getElementById('pp-status');
     els.hubSettings = document.getElementById('hub-settings');
 
@@ -1915,8 +1914,6 @@
     /* Replace native selects before binding the remaining controls. */
     if (window.ZenUI && window.ZenUI.select) window.ZenUI.select.enhance(document);
     applyHubAppearance();
-    var settingsClose = document.getElementById('hub-settings-close');
-    if (settingsClose) settingsClose.addEventListener('click', closeHubSettings);
     var settingsDone = document.getElementById('hub-settings-done');
     if (settingsDone) settingsDone.addEventListener('click', closeHubSettings);
     els.hubSettings.addEventListener('click', function (event) {
@@ -6416,21 +6413,21 @@
     });
     if (els.knowledgeGraph) {
       els.knowledgeGraph.addEventListener('click', function (event) {
-        if (event.target === els.knowledgeGraph || event.target.closest('#kg-close')) {
+        if (event.target === els.knowledgeGraph) {
           closeKnowledgeGraph();
         }
       });
     }
     if (els.dataFlow) {
       els.dataFlow.addEventListener('click', function (event) {
-        if (event.target === els.dataFlow || event.target.closest('#flow-close')) {
+        if (event.target === els.dataFlow) {
           closeDataFlow();
         }
       });
     }
     if (els.todayPanel) {
       els.todayPanel.addEventListener('click', function (event) {
-        if (event.target === els.todayPanel || event.target.closest('#today-close')) {
+        if (event.target === els.todayPanel) {
           closeToday();
           return;
         }
@@ -6444,7 +6441,7 @@
     /* 全局内容搜索 */
     if (els.gsearch) {
       els.gsearch.addEventListener('click', function (event) {
-        if (event.target === els.gsearch || event.target.closest('#gsearch-close')) {
+        if (event.target === els.gsearch) {
           closeGlobalSearch();
           return;
         }
@@ -6482,8 +6479,6 @@
 
     /* 最近动态 */
     if (els.timelinePanel) {
-      var closeTimelineBtn = document.getElementById('timeline-close');
-      if (closeTimelineBtn) closeTimelineBtn.addEventListener('click', closeTimeline);
       els.timelinePanel.addEventListener('click', function (event) {
         if (event.target === els.timelinePanel) { closeTimeline(); return; }
         var tab = event.target.closest('[data-tl]');
@@ -6828,8 +6823,6 @@
     }
 
     /* plugin panel */
-    var ppClose = document.getElementById('pp-close');
-    if (ppClose) ppClose.addEventListener('click', closePluginPanel);
     if (els.pluginPanel) {
       els.pluginPanel.addEventListener('click', function (event) {
         if (event.target === els.pluginPanel) closePluginPanel();
