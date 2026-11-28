@@ -12672,10 +12672,12 @@
               },
               onClose: function () {
                 previewOpen = false
-                const body = $('#preview-body')
+                const body = frame.parentElement
                 if (body) body.classList.remove('preview-body')
                 try {
-                  restoreChartFrame()
+                  if (frame.parentElement !== stage) stage.appendChild(frame)
+                  fitChartFrame()
+                  syncChartSize()
                 } catch (e) {
                   reportError('关闭图表放大查看失败', e, true)
                 }
@@ -12733,8 +12735,8 @@
           if (!body || !el || !body.contains(el)) return
           const key = el.dataset.selectKey
           if (!['x-col', 'y-cols', 'target-col', 'y1-col', 'y2-col'].includes(key)) return
-          const value = e.target.hasAttribute('data-select-slot')
-            ? Array.from(body.querySelectorAll('select[data-select-key]')).filter((select) => select.dataset.selectKey === key).map((select) => select.value).filter(Boolean)
+          const value = el.multiple
+            ? Array.from(el.selectedOptions).map((option) => option.value).filter(Boolean)
             : e.target.value
           handleDataSelectionChange(key, value)
         }
@@ -12767,11 +12769,11 @@
         function dataRoleFieldMarkup(role) {
           const multiple = role.multiple === true
           const safeId = String(role.key).replace(/[^a-z0-9-]/gi, '-')
-          const slots = multiple ? Math.max(1, Number(role.max) || Math.min(8, (state.data.headers || []).length || 1)) : 1
-          const selects = Array.from({ length: slots }, (_, slot) => `<select id="zen-select-${safeId}-${slot}" data-zen-select data-select-key="${escapeHtml(role.key)}" data-select-slot="${slot}" aria-label="${escapeHtml(role.label)} ${slot + 1}"><option value="">未选择</option></select>`).join('')
+          const id = `zen-select-${safeId}`
+          const empty = multiple ? '' : '<option value="">未选择</option>'
           return `<div class="field data-role-field" id="data-field-${safeId}">
-  <label for="zen-select-${safeId}-0">${escapeHtml(role.label)}</label>
-  ${selects}
+  <label for="${id}">${escapeHtml(role.label)}</label>
+  <select id="${id}" data-zen-select data-select-key="${escapeHtml(role.key)}"${multiple ? ' multiple' : ''} aria-label="${escapeHtml(role.label)}">${empty}</select>
 </div>`
         }
         function renderDataRoleFields() {
@@ -12796,44 +12798,40 @@
           }
         }
         function renderRoleSelect(key, role, activeValue, blockFn) {
-          const els = $$(`select[data-select-key="${key}"]`)
-          if (!els.length) return
+          const el = $(`select[data-select-key="${key}"]`)
+          if (!el) return
           const multiple = role.multiple === true
           const d = state.data || { headers: [], rows: [] }
           const activeValues = multiple
             ? (Array.isArray(activeValue) ? activeValue : []).map(Number).filter(Number.isInteger)
-            : [Number.isInteger(Array.isArray(activeValue) ? activeValue[0] : activeValue) ? Number(Array.isArray(activeValue) ? activeValue[0] : activeValue) : null]
-          els.forEach((el, slot) => {
-            const selected = activeValues[slot]
-            if (!d.headers.length) {
-              el.innerHTML = '<option value="">暂无列</option>'
-              el.value = ''
-              return
+            : (Number.isInteger(activeValue) ? [activeValue] : [])
+          if (!d.headers.length) {
+            el.innerHTML = '<option value="" disabled>暂无列</option>'
+            el.value = ''
+            return
+          }
+          const chosen = new Set(activeValues)
+          el.innerHTML = (multiple ? '' : '<option value="">未选择</option>') + d.headers.map((h, i) => {
+            const stats = columnStats(i)
+            const isActive = chosen.has(i)
+            let allowed = true, reason = ''
+            if (blockFn) {
+              const result = blockFn(i, stats, isActive)
+              if (result) {
+                allowed = result.allowed !== false
+                reason = result.reason || ''
+              }
             }
-            const selectedElsewhere = new Set(activeValues.filter((value, index) => index !== slot && value != null))
-            el.innerHTML = '<option value="">未选择</option>' + d.headers.map((h, i) => {
-              const stats = columnStats(i)
-              const isActive = i === selected
-              let allowed = true, reason = ''
-              if (blockFn) {
-                const result = blockFn(i, stats, isActive)
-                if (result) {
-                  allowed = result.allowed !== false
-                  reason = result.reason || ''
-                }
-              }
-              if (multiple && !isActive && role.max !== undefined && activeValues.filter((value) => value != null).length >= role.max) {
-                allowed = false
-                reason = `当前图表最多选择 ${role.max} 个列`
-              }
-              if (multiple && selectedElsewhere.has(i)) {
-                allowed = false
-                reason = '该列已在其它系列位置中选择'
-              }
-              const blocked = !allowed && !isActive
-              return `<option value="${i}"${isActive ? ' selected' : ''}${blocked ? ' disabled' : ''}>${escapeHtml(h)}${blocked ? ' · ' + escapeHtml(reason) : ''}</option>`
-            }).join('')
-            el.value = selected == null ? '' : String(selected)
+            if (multiple && !isActive && role.max !== undefined && chosen.size >= role.max) {
+              allowed = false
+              reason = `当前图表最多选择 ${role.max} 个列`
+            }
+            const blocked = !allowed && !isActive
+            return `<option value="${i}"${isActive ? ' selected' : ''}${blocked ? ' disabled' : ''}>${escapeHtml(h)}${blocked ? ' · ' + escapeHtml(reason) : ''}</option>`
+          }).join('')
+          Array.from(el.options).forEach((option) => {
+            if (!option.value) option.selected = !activeValues.length
+            else option.selected = chosen.has(Number(option.value))
           })
         }
         function syncDataColumnSelects() {

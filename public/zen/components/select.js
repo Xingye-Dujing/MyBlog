@@ -44,6 +44,18 @@
   }
 
   function currentLabel(select) {
+    if (select.multiple) {
+      var chosen = []
+      Array.prototype.forEach.call(select.options, function (opt) {
+        if (opt.selected && !opt.disabled) chosen.push(opt.textContent)
+      })
+      if (!chosen.length) {
+        if (select.options.length === 1 && !select.options[0].value) return select.options[0].textContent
+        return select.dataset.placeholder || '请选择'
+      }
+      if (select.dataset.multiLabel) return select.dataset.multiLabel.replace('{n}', chosen.length)
+      return '已选 ' + chosen.length + ' 项'
+    }
     var opt = select.options[select.selectedIndex]
     return opt ? opt.textContent : ''
   }
@@ -68,11 +80,32 @@
     if (target && target.scrollIntoView) target.scrollIntoView({ block: 'nearest' })
   }
 
+  function menuHTML(select) {
+    var html = ''
+    Array.prototype.forEach.call(select.options, function (opt, i) {
+      var chosen = select.multiple ? !!opt.selected : opt.value === select.value
+      html += '<button class="zenui-option" type="button" role="option" data-index="' + i +
+        '" aria-selected="' + (chosen ? 'true' : 'false') + '"' + (opt.disabled ? ' disabled' : '') +
+        '>' + esc(opt.textContent) + '</button>'
+    })
+    return html || '<button class="zenui-option" type="button" disabled>无选项</button>'
+  }
+
   function choose(index) {
     if (!active) return
     var select = active.select
     var opt = select.options[index]
     if (!opt || opt.disabled) return
+    if (select.multiple) {
+      opt.selected = !opt.selected
+      try { select.dispatchEvent(new Event('change', { bubbles: true })) } catch (e) { /* ignore */ }
+      active.sync()
+      var l = layer.get()
+      l.menu.innerHTML = menuHTML(select)
+      paint(l, index)
+      position(l, active.trigger)
+      return
+    }
     select.value = opt.value
     try { select.dispatchEvent(new Event('change', { bubbles: true })) } catch (e) { /* ignore */ }
     active.sync()
@@ -97,13 +130,7 @@
     if (active && active.select === select) { close(); return }
     close()
     if (sync) sync()
-    var html = ''
-    Array.prototype.forEach.call(select.options, function (opt, i) {
-      html += '<button class="zenui-option" type="button" role="option" data-index="' + i +
-        '" aria-selected="' + (opt.value === select.value ? 'true' : 'false') + '">' +
-        esc(opt.textContent) + '</button>'
-    })
-    l.menu.innerHTML = html || '<button class="zenui-option" type="button" disabled>无选项</button>'
+    l.menu.innerHTML = menuHTML(select)
     active = {
       select: select,
       trigger: trigger,
