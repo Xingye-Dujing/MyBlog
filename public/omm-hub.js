@@ -3514,7 +3514,9 @@
   function updatePaneContent(el, paneId) {
     var app = appOf(paneApp(paneId));
     var status = app ? appStatus[app.id] || 'idle' : 'idle';
-    el.querySelector('.pane-glyph').textContent = app ? app.glyph : '＋';
+    var paneGlyph = el.querySelector('.pane-glyph');
+    paneGlyph.className = 'pane-glyph' + appIconClass(app);
+    paneGlyph.innerHTML = app ? appIconHTML(app) : esc('＋');
     el.querySelector('.pane-name').textContent = app ? app.name : '空窗格';
     var note = '';
     if (app) {
@@ -4560,6 +4562,7 @@
         label: item.title,
         hint: (channel ? channel.name : item.channel) + ' · 在 ' + target.name + ' 中打开',
         glyph: '享',
+        appId: target.id || '',
         keywords: item.source_name || '',
         run: function () { window.OMMShare.openArtifact(item, target); },
       });
@@ -4650,10 +4653,14 @@
       if (!groupItems.length) return;
       html += '<div class="cmdk-group">' + group + '</div>';
       groupItems.forEach(function (entry) {
+        var app = entry.item.appId ? APP_BY_ID[entry.item.appId] : null;
+        var icon = app
+          ? '<span class="glyph' + appIconClass(app) + '">' + appIconHTML(app) + '</span>'
+          : '<span class="glyph">' + esc(entry.item.glyph || '·') + '</span>';
         html +=
           '<button class="cmdk-item' + (entry.index === cmdkIndex ? ' active' : '') +
           '" type="button" data-cmdk="' + entry.index + '">' +
-          '<span class="glyph">' + esc(entry.item.glyph || '·') + '</span>' +
+          icon +
           '<span class="label">' + esc(entry.item.label) + '</span>' +
           '<span class="hint">' + esc(entry.item.hint || '') + '</span></button>';
       });
@@ -5825,11 +5832,13 @@
       var m = gsearchResults[i];
       var app = APP_BY_ID[m.app];
       var appName = (app && app.name) || m.app_name || m.app || '未知产品';
-      var glyph = (app && app.glyph) || appName.charAt(0);
+      var icon = app
+        ? '<span class="glyph' + appIconClass(app) + '">' + appIconHTML(app) + '</span>'
+        : '<span class="glyph">' + esc(appName.charAt(0)) + '</span>';
       var snippet = gsearchHighlight(m.snippet || m.title || '', needle || '');
       html += '<button class="cmdk-item gsearch-item' + (i === gsearchIndex ? ' active' : '') +
         '" type="button" data-gs="' + i + '">' +
-        '<span class="glyph">' + esc(glyph) + '</span>' +
+        icon +
         '<span class="g-body">' +
         '<span class="g-title"><span class="g-name">' + esc(m.title || m.name || '未命名') +
         '</span><span class="g-app">' + esc(appName) + '</span></span>' +
@@ -6087,7 +6096,8 @@
           title: entry.name || entry.label || entry.title || '未命名',
           sub: ((app && app.name) || entry.app_name || entry.app || '') +
             (kind === 'snapshot' ? ' · ' + (entry.label || '自动快照') : ' · 已保存文档'),
-          glyph: kind === 'snapshot' ? '快' : ((app && app.glyph) || '文'),
+          glyph: kind === 'snapshot' ? '快' : '文',
+          appId: app ? app.id : '',
           data: entry,
         });
       });
@@ -6132,8 +6142,12 @@
       var day = timelineDay(e.time);
       if (day !== lastDay) { html += '<div class="tl-day">' + esc(day) + '</div>'; lastDay = day; }
       var label = { file: '文档', snapshot: '快照', share: '共享', notify: '通知' }[e.type] || '';
+      var app = e.appId ? APP_BY_ID[e.appId] : null;
+      var icon = app
+        ? '<span class="tl-glyph' + appIconClass(app) + '">' + appIconHTML(app) + '</span>'
+        : '<span class="tl-glyph">' + esc(e.glyph) + '</span>';
       html += '<button class="tl-item" type="button" data-tl-item="' + index + '">' +
-        '<span class="tl-glyph">' + esc(e.glyph) + '</span>' +
+        icon +
         '<span class="tl-main"><span class="tl-title">' + esc(e.title) + '</span>' +
         '<span class="tl-sub">' + esc(e.sub) + ' · ' + esc(notifyTime(e.time)) + '</span></span>' +
         '<span class="tl-kind">' + label + '</span></button>';
