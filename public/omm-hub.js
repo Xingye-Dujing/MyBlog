@@ -787,7 +787,9 @@
         if (!pane) cls += ' hidden-app';
         else if (!active) cls += ' visible-elsewhere';
         if (appStatus[appId] === 'sleeping') cls += ' sleeping';
+        var itemCls = 'tab-item' + cls.slice(3);
         return (
+          '<span class="' + itemCls + '">' +
           '<button class="' +
           cls +
           '" type="button" role="tab" aria-selected="' +
@@ -809,7 +811,8 @@
           '</button>' +
           '<button class="tab-close" type="button" data-close="' +
           esc(appId) +
-          '" title="关闭" aria-label="关闭 ' + esc(app.name) + '">×</button>'
+          '" title="关闭" aria-label="关闭 ' + esc(app.name) + '">×</button>' +
+          '</span>'
         );
       })
       .join('');
