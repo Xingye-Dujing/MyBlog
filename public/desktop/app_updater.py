@@ -394,6 +394,12 @@ class ShellHandler(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):  # noqa: D401 - keep desktop logs quiet
         pass
 
+    def end_headers(self) -> None:
+        buffer = getattr(self, "_headers_buffer", ())
+        if not any(line.lower().startswith(b"cache-control:") for line in buffer):
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def _reply_bytes(self, status: int, content_type: str, body: bytes) -> None:
         try:
             self.send_response(status)
