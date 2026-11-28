@@ -730,6 +730,93 @@ _DATA = json.loads(r'''{
       "enums": {}
     },
     {
+      "product": "refmgr",
+      "label": "文献工作台",
+      "kind": "snapshot",
+      "format": "omm.refmgr.snapshot",
+      "version": 1,
+      "source": "public/zen-refmgr.js",
+      "fields": [
+        {
+          "name": "format",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "app",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "v",
+          "type": "number",
+          "required": true
+        },
+        {
+          "name": "scope",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "refs",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "annotations",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "cards",
+          "type": "array",
+          "required": true
+        },
+        {
+          "name": "tasks",
+          "type": "array",
+          "required": true
+        }
+      ],
+      "hard": [
+        "app=refmgr",
+        "v 数字 1",
+        "refs 是数组"
+      ],
+      "template": {
+        "format": "omm.refmgr.snapshot",
+        "app": "refmgr",
+        "v": 1,
+        "scope": "selected",
+        "exportedAt": "2026-01-01T00:00:00Z",
+        "style": "GB/T 7714-2025 顺序编码",
+        "refs": [
+          {
+            "id": "ref1",
+            "type": "article",
+            "title": "文献题名",
+            "authors": [
+              "张三"
+            ],
+            "year": "2025",
+            "venue": "中国社会科学",
+            "doi": "10.1000/xxxx",
+            "lang": "zh-CN",
+            "tags": [
+              "方法"
+            ]
+          }
+        ],
+        "annotations": [],
+        "cards": [],
+        "tasks": []
+      },
+      "validator": "v_refmgr",
+      "golden": null,
+      "ext": ".json",
+      "enums": {}
+    },
+    {
       "product": "redact",
       "label": "文档脱敏工具",
       "kind": "unsupported",
@@ -1703,6 +1790,25 @@ _DATA = json.loads(r'''{
       {
         "kind": "backup",
         "mode": "const"
+      }
+    ],
+    "refmgr": [
+      {
+        "kind": "snapshot",
+        "mode": "format",
+        "value": "omm.refmgr.snapshot"
+      },
+      {
+        "kind": "backup",
+        "mode": "keys",
+        "value": [
+          "app",
+          "refs"
+        ]
+      },
+      {
+        "kind": "snapshot",
+        "mode": "fallback"
       }
     ],
     "redact": [

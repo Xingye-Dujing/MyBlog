@@ -126,7 +126,8 @@ def test_hub_starts_ai_plugin(tmp_path, monkeypatch):
         # 后端接口在同一起源可用（与产品页共享 origin）。
         base = record['url'].rsplit('/', 1)[0]
         with urllib.request.urlopen(base + '/api/omm/env', timeout=10) as response:
-            env = response.read().decode('utf-8')
-        assert '"products":20' in env or '"products": 20' in env
+            env = json.loads(response.read().decode('utf-8'))
+        from agent_workspace.omm_data import PRODUCT_IDS
+        assert env['products'] == len(PRODUCT_IDS)
     finally:
         hub.stop_all()

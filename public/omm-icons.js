@@ -41,6 +41,8 @@
       '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" fill="#ffffff" stroke="' + INK + '"/><path d="M3 5h18v4H3z" fill="' + RUST + '" stroke="' + INK + '"/><path d="M8 3v4M16 3v4" fill="none" stroke="' + INK + '"/><path d="M8 15l2 2 5-5" fill="none" stroke="' + GREEN + '" stroke-width="2"/></svg>',
     redact:
       '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l4 4v14H5z" fill="#ffffff" stroke="' + INK + '"/><path d="M15 3v4h4" fill="none" stroke="' + INK + '"/><path d="M8 12h8M8 16h8" fill="none" stroke="' + INK + '"/><rect x="7" y="10.5" width="10" height="3" fill="#c05a4a" stroke="' + INK + '"/></svg>',
+    'refmgr':
+      '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v16H4zM11 4h7v16h-7z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 8h3M6 11h3M13 8h3M13 11h3" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>',
     search:
       '<svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6" fill="#dcebf2" stroke="' + INK + '"/><path d="M15 15l5.5 5.5" fill="none" stroke="' + BLUE + '" stroke-width="2"/><path d="M8 10.5h5M10.5 8v5" fill="none" stroke="' + AMBER + '" stroke-width="1.6"/></svg>',
     visualization:

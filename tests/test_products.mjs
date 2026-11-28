@@ -96,7 +96,7 @@ for (const p of PRODUCTS) {
 }
 
 test('既有 12 个产品仍全部引入共享桥接脚本（回归护栏）', () => {
-  const names = ['annotate', 'corpus', 'data', 'english', 'latex', 'mdforge', 'message', 'planner', 'redact', 'search', 'visualization', 'writer']
+  const names = ['annotate', 'corpus', 'data', 'english', 'latex', 'mdforge', 'message', 'planner', 'redact', 'refmgr', 'search', 'visualization', 'writer']
   names.forEach((n) => {
     const html = read(`public/omm-${n}.html`)
     assert.ok(html.includes('omm-share.js'), `omm-${n}.html 缺少 omm-share.js`)

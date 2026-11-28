@@ -31,6 +31,7 @@
 | [Data](data.md) | `omm-data.html` | ZenData | 从文件导入 / 从文本导入 | 数据集（数组） | `.json`/`.csv`/`.tsv` | 顶层是数组，或 `{rows:[...]}` |
 | [English](english.md) | `omm-english.html` | Zenglish | 导入词库 / 导入涂鸦 / 恢复备份 / 互通包 | 见规范（4 类） | `.json`/文本 | 词库=数组或 `{words}`；恢复备份=**同时**有 `books` 与 `prog` |
 | [Planner](planner.md) | `omm-planner.html` | ZenPlan | 导入（追加记录） | 计划本备份 | `.json` | `version:2` 且 `planners[]` 是数组（否则走 events 字典分支） |
+| [文献工作台](refmgr.md) | `zen-refmgr.js` | 文献工作台 | 采集/互通 | AI 互通快照 / ZenBackup 备份 / ZenCard 包 | `.json` | 快照 `app:"refmgr"`、`v:1`、`refs[]` 为数组；备份 `products[].id="refmgr"` 且 `data.refs[]` 为数组 |
 | [Visualization](visualization.md) | `omm-visualization.html` | ZenViz | 导入右侧属性设置 | 属性设置对象 | `.json` | `kind:"zenviz-right-properties"` 且 `version:1` |
 | [Latex](latex.md) | `omm-latex.html` | ZenLatex | 导入 .tex | **LaTeX 源码**（非 JSON） | `.tex` | 无 JSON 文件导入；只吃 `.tex` 文本 |
 | [Redact](redact.md) | `omm-redact.html` | ZenRedact | 导入文本/图片 | **无** | — | 无 JSON 文件导入（仅 txt/docx/pdf/pptx/image） |
@@ -38,6 +39,7 @@
 | [Table](table.md) | `omm-table.html` | 表格自动化 | 打开 / 导入工作流 | 表格工作流 JSON | `.json` | `format:"omm-table-workflow"` 且 `version:1`，有且只有一个 `file` 节点 |
 | [Video](video.md) | `omm-video.html` | 视频工作台 | 打开 / 导入工作流 | 视频工作流 JSON | `.json` | `format:"omm-video-workflow"` 且 `version:1`，`nodes[]` / `connections[]` |
 | [Lambda](lambda.md) | `index.html` | Lambda 演算计算器 | 导入会话 / 分享 | 会话或分享 JSON | `.json` | `format:"omm-lambda-session"` 或 `omm-lambda-share`，`version:1` |
+| [文献工作台](refmgr.md) | `zen-refmgr.js` | 文献工作台 | AI 快照 / ZenBackup | 只读快照或备份 | `.json` | `omm.refmgr.snapshot`，`v:1` |
 
 ---
 
@@ -91,7 +93,8 @@ json-specs/
 ├── message.md         ZenMessage 无文件导入（数据模型/加密说明）
 ├── table.md           表格自动化 工作流 JSON（节点/字段/写回/汇总）
 ├── video.md           视频工作台 工作流 JSON（节点/连线）
-└── lambda.md          Lambda 会话 / 分享 JSON
+├── lambda.md          Lambda 会话 / 分享 JSON
+└── refmgr.md          文献工作台：快照与备份
 ```
 
 > Writer 画布规范以 `json-specs/writer.md` 为准；旧文档里提到的根目录 `zencanvas-JSON-spec.md` 已不再单独维护。

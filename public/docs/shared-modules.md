@@ -30,6 +30,7 @@ Hub 只接受 `zenbackup` 来源，恢复按 `maskedPaths` 合并当前设备敏
 | `lib/zen-flow.js` | 规则校验与执行 |
 | `lib/zen-chart.js` | CSV 解析与自包含 SVG 图表 |
 | `lib/zen-table.js` / `lib/zen-video.js` | 表格与视频工作流产品层 |
+| `lib/zen-pdf.js` | `ZenPDF`：PDF.js worker、文档创建、页面几何、渲染与文本项；产品只管理缓存、搜索和批注状态 |
 | `lib/zen-crypto.js` | Base64 编解码、PBKDF2 派生（云同步产品共用） |
 | `lib/zen-cloud.js` | `ZenCloud`：云面板/警告/页脚标记生成器与通用引擎（偏好、工作区隔离与确认、错误分类、远端读取）；六个云同步产品共用，产品只保留数据快照与冲突策略 |
 | `lib/zen-csv.js` | `ZenCSV.parse()` / `ZenCSV.stringify()`：CSV 与 TSV 的唯一编解码器，保留引号、分隔符、换行和字段首尾空格；导出可用 `{formulaSafe:true}` 阻断电子表格公式注入 |

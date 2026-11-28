@@ -48,6 +48,7 @@
       })()
     </script>
     <script src="vendor/pdfjs/3.11.174/build/pdf.min.js"></script>
+    <script src="lib/zen-pdf.js"></script>
     <script src="vendor/pdf-lib/1.17.1/pdf-lib.min.js"></script>
     <script src="vendor/jszip/3.10.1/jszip.min.js"></script>
     <script src="vendor/chartjs/4.4.1/chart.umd.min.js"></script>
@@ -4010,23 +4011,13 @@
           if (!window.pdfjsLib) throw new Error('PDF 渲染库未加载')
           var token = ++pdfLoadToken
           try {
-            if (!pdfjsLib.GlobalWorkerOptions.workerSrc) {
-              pdfjsLib.GlobalWorkerOptions.workerSrc =
-                'vendor/pdfjs/3.11.174/build/pdf.worker.min.js'
-            }
             showProgress()
             setProgress(0)
             setLoadingInfo('读取文件…')
             var ab = await loadFileReadAsArrayBuffer(file)
             if (token !== pdfLoadToken) return
             S.pdfBytes = ab.slice(0)
-            var pdfDoc = await pdfjsLib.getDocument({
-              data: ab.slice(0),
-              // 中日韩 CID 字体需要 cmaps；未内嵌的标准字体需要 standard_fonts。
-              cMapUrl: 'vendor/pdfjs/3.11.174/cmaps/',
-              cMapPacked: true,
-              standardFontDataUrl: 'vendor/pdfjs/3.11.174/standard_fonts/',
-            }).promise
+            var pdfDoc = await window.ZenPDF.create(ab.slice(0))
             if (token !== pdfLoadToken) return
 
             var numPages = pdfDoc.numPages
@@ -4194,14 +4185,11 @@
         }
 
         function getEffectivePdfRenderScale(multiplier) {
-          var dpr = Math.max(
-            1,
-            Math.min(CONFIG.PDF_MAX_DEVICE_PIXEL_RATIO || 1.25, window.devicePixelRatio || 1),
-          )
-          var base = Number(CONFIG.PDF_RENDER_SCALE) || 2.2
-          var factor = Number.isFinite(multiplier) ? multiplier : 1
-          var maxScale = Number(CONFIG.PDF_MAX_RENDER_SCALE) || 2.6
-          return Math.min(maxScale, base * dpr * factor)
+          return window.ZenPDF.effectiveScale(multiplier, {
+            renderScale: CONFIG.PDF_RENDER_SCALE,
+            maxDevicePixelRatio: CONFIG.PDF_MAX_DEVICE_PIXEL_RATIO,
+            maxRenderScale: CONFIG.PDF_MAX_RENDER_SCALE,
+          })
         }
 
         async function renderPdfPages(scale, pageIndices, onProgress, token) {
@@ -4234,40 +4222,23 @@
           if (currentToken !== pdfLoadToken) return
           try {
             var scale = forcedScale || S._renderScale || getEffectivePdfRenderScale()
-            scale = Math.min(CONFIG.PDF_MAX_RENDER_SCALE || 2.6, scale)
-            var page = await S.pdfJsDoc.getPage(pageIdx + 1)
-            if (currentToken !== pdfLoadToken) return
-            var viewport = page.getViewport({ scale: scale })
-            var canvas = document.createElement('canvas')
-            canvas.width = Math.ceil(viewport.width)
-            canvas.height = Math.ceil(viewport.height)
-            var ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })
-            ctx.fillStyle = '#ffffff'
-            ctx.fillRect(0, 0, canvas.width, canvas.height)
-            await page.render({ canvasContext: ctx, viewport: viewport }).promise
-            if (currentToken !== pdfLoadToken) return
-
-            var blob = await new Promise(function (resolve, reject) {
-              canvas.toBlob(
-                function (b) {
-                  b ? resolve(b) : reject(new Error('PDF图像编码失败'))
-                },
-                'image/jpeg',
-                0.92,
-              )
+            var rendered = await window.ZenPDF.render(S.pdfJsDoc, pageIdx, scale, {
+              renderScale: CONFIG.PDF_RENDER_SCALE,
+              maxDevicePixelRatio: CONFIG.PDF_MAX_DEVICE_PIXEL_RATIO,
+              maxRenderScale: CONFIG.PDF_MAX_RENDER_SCALE,
             })
-            var p = S.pdfPages[pageIdx]
-            if (p.imgUrl) {
-              try {
-                URL.revokeObjectURL(p.imgUrl)
-              } catch (_) {}
+            if (currentToken !== pdfLoadToken) {
+              window.ZenPDF.revoke(rendered)
+              return
             }
-            p.imgUrl = URL.createObjectURL(blob)
+            var p = S.pdfPages[pageIdx]
+            window.ZenPDF.revoke({ blobUrl: p.imgUrl })
+            p.imgUrl = rendered.blobUrl
             p.img = p.imgUrl
-            p.imgW = canvas.width
-            p.imgH = canvas.height
-            p.vw = page.getViewport({ scale: 1 }).width
-            p.vh = page.getViewport({ scale: 1 }).height
+            p.imgW = rendered.width
+            p.imgH = rendered.height
+            p.vw = rendered.vw
+            p.vh = rendered.vh
             S.renderedPages[pageIdx] = true
             updateLoadedPageInfo()
 

@@ -535,6 +535,24 @@ def v_planner(obj: Any, text: str, r: Report) -> str:
     return 'backup'
 
 
+def v_refmgr(obj: Any, text: str, r: Report) -> str:
+    if not isinstance(obj, dict):
+        r.error('文献快照必须是对象')
+        return 'snapshot'
+    if obj.get('format') != 'omm.refmgr.snapshot':
+        r.error('format 必须是 omm.refmgr.snapshot')
+    if obj.get('app') != 'refmgr':
+        r.error('app 必须是 refmgr')
+    if not isinstance(obj.get('v'), int) or obj['v'] != 1:
+        r.error('v 必须是数字 1')
+    for field in ('refs', 'annotations', 'cards', 'tasks'):
+        r.array(obj, field, '')
+    for index, ref in enumerate(obj.get('refs') or []):
+        if not isinstance(ref, dict) or not str(ref.get('title') or '').strip():
+            r.error('refs[%d].title 不能为空' % index)
+    return 'snapshot'
+
+
 def v_redact(obj: Any, text: str, r: Report) -> str:
     r.error('文档脱敏工具不接受 JSON 文件导入（.json 在白名单中被拒绝）')
     r.warn('只能产出 zr-settings 这类 UI 配置供手动注入 localStorage，未知字段会回退默认值')

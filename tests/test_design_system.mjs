@@ -74,7 +74,7 @@ test('每个产品入口显式声明 data-omm-app 身份', () => {
 test('每个产品都有统一风格的产品图标', () => {
   const source = read('public/omm-icons.js')
   const ids = new Set(
-    [...source.matchAll(/^ {4}([a-z][a-z0-9]*):\s*$/gm)].map((m) => m[1]),
+    [...source.matchAll(/^ {4}['"]?([a-z][a-z0-9-]*)['"]?:\s*$/gm)].map((m) => m[1]),
   )
   // hub 用品牌 icon.ico；lambda 的入口是 index.html，不在上面的 omm-* 列表里。
   for (const id of [...products.filter((id) => id !== 'hub'), 'lambda']) {

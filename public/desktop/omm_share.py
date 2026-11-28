@@ -116,11 +116,16 @@ CHANNEL_DEFS: Dict[str, Dict[str, Any]] = {
 # First run defaults, so a product opened without the hub still has a working
 # policy.  The hub refines this from the installed manifests.
 DEFAULT_MEMBERS: Dict[str, Dict[str, str]] = {
-    "data.tables": {"data": ROLE_BOTH, "visualization": ROLE_CONSUME},
+    "data.tables": {
+        "data": ROLE_BOTH,
+        "visualization": ROLE_CONSUME,
+        "refmgr": ROLE_BOTH,
+    },
     "notes.english": {
         "english": ROLE_BOTH,
         "corpus": ROLE_BOTH,
         "annotate": ROLE_BOTH,
+        "refmgr": ROLE_BOTH,
     },
     "documents": {
         "writer": ROLE_BOTH,
@@ -129,6 +134,7 @@ DEFAULT_MEMBERS: Dict[str, Dict[str, str]] = {
         "message": ROLE_BOTH,
         "redact": ROLE_BOTH,
         "annotate": ROLE_BOTH,
+        "refmgr": ROLE_BOTH,
     },
 }
 
@@ -444,6 +450,7 @@ def pick_channel(policy: Dict[str, Any], app: str, mime: str, requested: str = "
         "english": ["notes.english"],
         "corpus": ["notes.english"],
         "annotate": ["notes.english"],
+        "refmgr": ["documents", "data.tables", "notes.english"],
         "writer": ["documents"],
         "mdforge": ["documents"],
         "latex": ["documents"],

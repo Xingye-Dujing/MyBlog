@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="zh-CN" data-omm-app="refmgr">
+  <head>
+    <meta charset="UTF-8" />
+    <script src="omm-embed.js"></script>
+    <script src="zen/foundation/util.js"></script>
+    <script src="zen/components/layer.js"></script>
+    <script src="zen/components/popover.js"></script>
+    <script src="zen/components/toast.js"></script>
+    <script src="zen/components/dialog.js"></script>
+    <script src="zen/components/select.js"></script>
+    <script src="zen/components/menu.js"></script>
+    <script src="zen/components/shortcuts.js"></script>
+    <script src="zen/components/tabs.js"></script>
+    <script src="zen/components/picker.js"></script>
+    <script src="zen/components/switch.js"></script>
+    <script src="zen/components/index.js"></script>
+    <script src="omm-desktop.js"></script>
+    <script src="omm-share.js"></script>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <title>文献工作台</title>
+    <link rel="icon" href="icon.ico" type="image/x-icon" />
+    <link rel="stylesheet" href="zen/zen.css" />
+    <link rel="stylesheet" href="zen/features/grid.css" />
+    <link rel="stylesheet" href="zen/features/cloud.css" />
+    <link rel="stylesheet" href="zen/features/learning.css" />
+    <link rel="stylesheet" href="zen/features/tool.css" />
+    <link rel="stylesheet" href="zen/products/refmgr.css" />
+    <link rel="stylesheet" href="vendor/fonts/literata-full.css" />
+    <script src="vendor/pdfjs/3.11.174/build/pdf.min.js"></script>
+    <script src="lib/zen-pdf.js"></script>
+    <script src="lib/zen-csv.js"></script>
+    <script src="lib/zen-html.js"></script>
+    <script src="lib/zen-cloud.js"></script>
+    <script type="module" src="lib/zen-link.js"></script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <span class="mark">文</span>
+        <span class="brand">文献工作台</span>
+        <span class="spacer"></span>
+        <button class="menu-btn" id="zr-quick" title="全局检索（Ctrl+K）">⌕ 检索 <span class="hint">Ctrl K</span></button>
+        <button class="menu-btn" id="zr-capture" title="速记（Ctrl+Shift+N）">＋ 速记</button>
+        <button class="menu-btn" id="zr-theme" title="深浅色">深浅色</button>
+      </header>
+
+      <nav class="tabs" id="tabs" data-zen-tabs="views" data-zen-tab-item="button[data-view]" data-zen-tab-active="active">
+        <button data-view="acquire" data-zen-tab="acquire" class="menu-btn active" aria-selected="true">采集</button>
+        <button data-view="fulltext" data-zen-tab="fulltext" class="menu-btn" aria-selected="false">全文</button>
+        <button data-view="library" data-zen-tab="library" class="menu-btn" aria-selected="false">文库</button>
+        <button data-view="read" data-zen-tab="read" class="menu-btn" aria-selected="false">精读</button>
+        <button data-view="knowledge" data-zen-tab="knowledge" class="menu-btn" aria-selected="false">知识</button>
+        <button data-view="cite" data-zen-tab="cite" class="menu-btn" aria-selected="false">引用</button>
+        <button data-view="latex" data-zen-tab="latex" class="menu-btn" aria-selected="false">LaTeX</button>
+        <button data-view="export" data-zen-tab="export" class="menu-btn" aria-selected="false">导出</button>
+        <button data-view="share" data-zen-tab="share" class="menu-btn" aria-selected="false">协作</button>
+        <button data-view="bridge" data-zen-tab="bridge" class="menu-btn" aria-selected="false">互通</button>
+        <button data-view="settings" data-zen-tab="settings" class="menu-btn" aria-selected="false">设置</button>
+      </nav>
+
+      <main id="workspace">
+        <!-- 采集 -->
+        <section class="view active" id="view-acquire">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">手动录入</span></div>
+              <div class="panel-body">
+                <label class="field"><span>类型</span><select id="ac-type" data-zen-select></select></label>
+                <label class="field"><span>题名</span><input id="ac-title" placeholder="文献题名" /></label>
+                <label class="field"><span>作者（分号分隔）</span><input id="ac-authors" placeholder="张三; 李四" /></label>
+                <div class="zr-row">
+                  <label class="field"><span>年份</span><input id="ac-year" type="number" /></label>
+                  <label class="field"><span>语种</span><select id="ac-lang" data-zen-select></select></label>
+                </div>
+                <label class="field"><span>刊物 / 出版社</span><input id="ac-venue" /></label>
+                <div class="zr-row">
+                  <label class="field"><span>卷</span><input id="ac-volume" /></label>
+                  <label class="field"><span>期</span><input id="ac-issue" /></label>
+                  <label class="field"><span>页码</span><input id="ac-pages" /></label>
+                </div>
+                <label class="field"><span>DOI / URL</span><input id="ac-doi" /></label>
+                <label class="field"><span>摘要</span><textarea id="ac-abstract" rows="3"></textarea></label>
+                <label class="field"><span>标签（逗号分隔）</span><input id="ac-tags" /></label>
+                <label class="field"><span>集合</span><select id="ac-collection" data-zen-select></select></label>
+                <label class="field"><span>阅读状态</span><select id="ac-status" data-zen-select><option value="unread">未读</option><option value="reading">在读</option><option value="read">已读</option></select></label>
+                <div class="zr-row">
+                  <button class="menu-btn primary" id="ac-add">添加条目</button>
+                  <button class="menu-btn" id="ac-reset">清空</button>
+                </div>
+              </div>
+            </div>
+            <div class="zr-stack">
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">标识符抓取</span></div>
+                <div class="panel-body">
+                  <label class="field"><span>标识符类型</span><select id="ac-idtype" data-zen-select></select></label>
+                  <label class="field"><span>标识符值</span><input id="ac-idvalue" placeholder="DOI / ISBN / PMID / arXiv / ADS" /></label>
+                  <div class="zr-row">
+                    <button class="menu-btn primary" id="ac-fetch">抓取元数据</button>
+                    <button class="menu-btn" id="ac-fetch-batch">批量标识符</button>
+                    <button class="menu-btn" id="ac-fetch-pdf">按标识符找全文</button>
+                  </div>
+                  <p class="hint">跨库检索入口：Web of Science · Scopus · PubMed · arXiv · Crossref · Google Scholar · CNKI。代理：OpenURL / EZproxy / Shibboleth。</p>
+                  <label class="field"><span>检索词</span><input id="ac-query" placeholder="在已配置数据源中检索" /></label>
+                  <div class="zr-row">
+                    <button class="menu-btn" id="ac-search">检索并预览</button>
+                    <button class="menu-btn" id="ac-snapshot">保存网页快照</button>
+                  </div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">文件导入</span></div>
+                <div class="panel-body">
+                  <div class="drop-hint" id="ac-drop">拖入 PDF / RIS / BibTeX / EndNote XML / CSV / 文件夹</div>
+                  <label class="field"><span>导入格式</span><select id="ac-format" data-zen-select></select></label>
+                  <div class="zr-row">
+                    <button class="menu-btn" id="ac-choose">选择文件</button>
+                    <button class="menu-btn" id="ac-folder">选择文件夹</button>
+                  </div>
+                  <input type="file" id="ac-file" multiple hidden />
+                  <input type="file" id="ac-folder-input" webkitdirectory multiple hidden />
+                  <label class="zr-switch"><span>剪贴板粘贴 DOI/BibTeX 自动导入</span><input type="checkbox" id="ac-watch-clip" data-zen-switch /></label>
+                  <label class="field"><span>监视文件夹</span><input id="ac-watch-dir" placeholder="可选路径" /></label>
+                  <label class="field"><span>自定义导入过滤器（CSV/TSV/BibTeX）</span><textarea id="ac-filter" rows="2"></textarea></label>
+                  <div class="zr-row">
+                    <button class="menu-btn" id="ac-preview">批量预览</button>
+                    <button class="menu-btn" id="ac-merge">合并重复</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 全文 -->
+        <section class="view" id="view-fulltext">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">全文获取</span></div>
+              <div class="panel-body">
+                <p class="hint">选中文库条目后操作。</p>
+                <div class="zr-row">
+                  <button class="menu-btn primary" id="ft-find">Find Full Text</button>
+                  <button class="menu-btn" id="ft-find-all">按 DOI 批量下载</button>
+                </div>
+                <label class="field"><span>机构代理前缀（OpenURL / EZproxy）</span><input id="ft-proxy" placeholder="https://ezproxy.example.org/login?url=" /></label>
+                <button class="menu-btn" id="ft-save-proxy">保存代理</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">附件</span></div>
+              <div class="panel-body">
+                <div id="ft-attachments" class="zr-list"></div>
+                <div class="zr-row">
+                  <button class="menu-btn" id="ft-attach">附加文件</button>
+                  <input type="file" id="ft-attach-input" multiple hidden />
+                  <label class="zr-switch"><span>附件随题名重命名</span><input type="checkbox" id="ft-rename" data-zen-switch /></label>
+                </div>
+                <label class="field"><span>附件存储</span><select id="ft-storage" data-zen-select></select></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 文库 -->
+        <section class="view" id="view-library">
+          <div class="zr-toolbar">
+            <input id="lib-search" placeholder="简单 / 字段 / 布尔 / 正则 / 全文检索" />
+            <select id="lib-view" data-zen-select>
+              <option value="list">列表</option>
+              <option value="full">完整</option>
+              <option value="bib">BibTeX 源码</option>
+              <option value="styled">引用样式预览</option>
+            </select>
+            <button class="menu-btn" id="lib-save-search">保存检索式</button>
+            <button class="menu-btn" id="lib-dedupe">查重</button>
+            <button class="menu-btn" id="lib-batch">批量编辑</button>
+            <button class="menu-btn" id="lib-integrity">完整性检查</button>
+            <button class="menu-btn" id="lib-relate" title="关联选中的两条文献">关联</button>
+          </div>
+          <div class="zr-filterbar">
+            <select id="lib-filter-type" data-zen-select><option value="">全部类型</option></select>
+            <select id="lib-filter-status" data-zen-select><option value="">全部状态</option><option value="unread">未读</option><option value="reading">在读</option><option value="read">已读</option></select>
+            <select id="lib-filter-lang" data-zen-select><option value="">全部语种</option></select>
+            <input id="lib-year-from" type="number" placeholder="年起" />
+            <input id="lib-year-to" type="number" placeholder="年止" />
+            <select id="lib-sort" data-zen-select><option value="added">按加入顺序</option><option value="year">按年份</option><option value="title">按题名</option><option value="author">按首作者</option><option value="venue">按刊物</option></select>
+            <button class="menu-btn" id="lib-sort-dir" title="切换升降序" aria-pressed="false">降序 ↓</button>
+            <button class="menu-btn" id="lib-reset-filters">重置筛选</button>
+            <span class="spacer"></span>
+            <span class="hint" id="lib-result-count">显示 0 条</span>
+          </div>
+          <div class="zr-row" id="lib-recent-row"><span class="hint">最近检索：</span><span id="lib-recent"></span></div>
+          <div class="zr-filterbar" id="lib-queue">
+            <span class="hint">阅读队列：</span>
+            <button class="menu-btn" data-queue="unread">未读 <span id="q-unread" class="badge">0</span></button>
+            <button class="menu-btn" data-queue="reading">在读 <span id="q-reading" class="badge">0</span></button>
+            <button class="menu-btn" data-queue="read">已读 <span id="q-read" class="badge">0</span></button>
+            <button class="menu-btn" data-queue="">全部</button>
+          </div>
+          <div class="zr-grid3">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">集合</span><button class="menu-btn" id="lib-add-collection">＋</button></div>
+              <div class="panel-body"><div id="lib-tree" class="zr-tree"></div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">标签与智能组</span></div>
+              <div class="panel-body">
+                <div id="lib-tags" class="zr-tags"></div>
+                <div id="lib-smart" class="zr-list"></div>
+                <button class="menu-btn" id="lib-add-smart">新建智能组</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">条目 <span id="lib-count" class="badge">0</span></span></div>
+              <div class="panel-body"><div id="lib-table" class="zr-table"></div></div>
+            </div>
+          </div>
+          <div class="panel" id="lib-notes-panel">
+            <div class="panel-head"><span class="panel-title">本篇笔记 <span id="notes-ref-title" class="hint">（选中条目后可用）</span></span><span id="notes-count" class="badge">0</span></div>
+            <div class="panel-body">
+              <textarea id="notes-input" rows="3" placeholder="记下这篇文献的要点、疑问或摘录…（会纳入全局检索）"></textarea>
+              <div class="zr-row">
+                <button class="menu-btn primary" id="notes-add">添加笔记</button>
+                <button class="menu-btn" id="notes-clear">清空输入</button>
+                <span class="hint">Ctrl+Enter 快速添加</span>
+              </div>
+              <div id="notes-list" class="zr-list"></div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">关联文献</span><button class="menu-btn" id="lib-unrelate">解除当前关联</button></div>
+            <div class="panel-body"><div id="lib-related" class="zr-list"></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">引文网络</span></div>
+            <div class="panel-body"><div id="lib-graph"></div></div>
+          </div>
+        </section>
+
+        <!-- 精读 -->
+        <section class="view" id="view-read">
+          <div class="zr-toolbar">
+            <button class="menu-btn" id="rd-open">打开 PDF</button>
+            <input type="file" id="rd-file" accept=".pdf,application/pdf" hidden />
+            <button class="menu-btn" id="rd-highlight">高亮</button>
+            <button class="menu-btn" id="rd-underline">下划线</button>
+            <button class="menu-btn" id="rd-strike">删除线</button>
+            <button class="menu-btn" id="rd-draw">手绘</button>
+            <button class="menu-btn" id="rd-note">便签</button>
+            <button class="menu-btn" id="rd-ocr">截图 OCR</button>
+            <button class="menu-btn" id="rd-cut">图像剪切</button>
+            <button class="menu-btn" id="rd-zoom-out">−</button>
+            <span id="rd-zoom" class="hint">100%</span>
+            <button class="menu-btn" id="rd-zoom-in">＋</button>
+            <button class="menu-btn" id="rd-fit" title="适应宽度">适应</button>
+            <span class="menu-sep"></span>
+            <button class="menu-btn" id="rd-prev" title="上一页">‹</button>
+            <input id="rd-page-input" class="zr-page-input" type="number" min="1" value="1" title="页码" />
+            <span id="rd-page-count" class="hint">/ 0</span>
+            <button class="menu-btn" id="rd-next" title="下一页">›</button>
+            <button class="menu-btn" id="rd-thumbs" title="缩略图" aria-pressed="false">缩略图</button>
+            <button class="menu-btn" id="rd-export-ann">导出批注</button>
+            <button class="menu-btn" id="rd-embed">嵌入 PDF</button>
+          </div>
+          <div class="zr-toolbar">
+            <input id="rd-doc-search" placeholder="在文档中检索（全文逐页）" />
+            <button class="menu-btn" id="rd-doc-search-go">检索</button>
+            <button class="menu-btn" id="rd-doc-prev">上一处</button>
+            <button class="menu-btn" id="rd-doc-next">下一处</button>
+            <span id="rd-doc-hits" class="hint">0 处命中</span>
+            <span class="spacer"></span>
+            <select id="rd-status-select" data-zen-select><option value="unread">未读</option><option value="reading">在读</option><option value="read">已读</option></select>
+            <label class="zr-switch"><span>连续滚动</span><input type="checkbox" id="rd-continuous" data-zen-switch checked /></label>
+          </div>
+          <div class="zr-grid2">
+            <div class="zr-readwrap">
+              <div id="rd-thumbnails" class="zr-thumbs" hidden></div>
+              <div class="panel"><div class="panel-head"><span class="panel-title">PDF</span><span id="rd-read-status" class="hint"></span></div><div class="panel-body"><div id="rd-pages" class="zr-pdf"></div></div></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">批注与摘录</span><select id="rd-filter" data-zen-select></select></div>
+              <div class="panel-body">
+                <input id="rd-ann-search" placeholder="跨文档搜索批注" />
+                <div id="rd-ann-list" class="zr-list"></div>
+                <div class="zr-row">
+                  <button class="menu-btn" id="rd-to-note">批注转笔记</button>
+                  <button class="menu-btn" id="rd-to-word">发送 Word</button>
+                  <button class="menu-btn" id="rd-to-ai">批注交 AI 工作区</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 知识 -->
+        <section class="view" id="view-knowledge">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">知识卡片</span></div>
+              <div class="panel-body">
+                <div class="zr-row">
+                  <select id="kn-kind" data-zen-select><option value="quote">引文</option><option value="summary">摘要</option><option value="note">笔记</option></select>
+                  <select id="kn-category" data-zen-select></select>
+                </div>
+                <textarea id="kn-text" rows="4" placeholder="摘录 / 摘要 / 自己的想法"></textarea>
+                <div class="zr-row"><button class="menu-btn primary" id="kn-add">添加卡片</button><button class="menu-btn" id="kn-from-pdf">从高亮抽取</button></div>
+                <div id="kn-list" class="zr-list"></div>
+              </div>
+            </div>
+            <div class="zr-stack">
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">写作大纲</span></div>
+                <div class="panel-body"><div id="kn-outline" class="zr-list"></div><button class="menu-btn" id="kn-outline-gen">按分类生成大纲</button></div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">任务规划</span></div>
+                <div class="panel-body">
+                  <label class="field"><span>任务</span><input id="kn-task" /></label>
+                  <label class="field"><span>截止</span><input type="date" id="kn-due" data-zen-picker /></label>
+                  <button class="menu-btn" id="kn-task-add">添加任务</button>
+                  <div id="kn-tasks" class="zr-list"></div>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">关系图</span></div>
+                <div class="panel-body"><div id="kn-graph"></div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 引用 -->
+        <section class="view" id="view-cite">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">样式库</span></div>
+              <div class="panel-body">
+                <input id="ct-style-search" placeholder="搜索样式（APA / MLA / Chicago / 7714 / 法学引注手册）" />
+                <select id="ct-style" data-zen-select></select>
+                <div class="zr-row"><button class="menu-btn" id="ct-install">安装样式</button><button class="menu-btn" id="ct-editor">编辑样式</button></div>
+                <button class="menu-btn primary" id="ct-apply">应用到文档</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">引用生成</span></div>
+              <div class="panel-body">
+                <label class="zr-switch"><span>脚注 / 尾注</span><input type="checkbox" id="ct-footnote" data-zen-switch /></label>
+                <label class="zr-switch"><span>动态文献表</span><input type="checkbox" id="ct-dynamic" data-zen-switch /></label>
+                <label class="field"><span>引用命令</span><select id="ct-command" data-zen-select><option value="cite">cite 文内</option><option value="parencite">parencite 括号</option><option value="textcite">textcite 叙述</option><option value="footcite">footcite 脚注</option><option value="autocite">autocite 自动</option></select></label>
+                <div id="ct-selected" class="zr-list"></div>
+                <div class="zr-row">
+                  <button class="menu-btn primary" id="ct-insert">插入引用</button>
+                  <button class="menu-btn" id="ct-bib">生成文献表</button>
+                  <button class="menu-btn" id="ct-copy">Quick Copy</button>
+                </div>
+                <div id="ct-bib-preview" class="zr-preview"></div>
+                <p class="hint">Word · LibreOffice · Google Docs 插件由工作台接线；此处生成可粘贴的引用与文献表。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- LaTeX -->
+        <section class="view" id="view-latex">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">citekey 与 .bib</span></div>
+              <div class="panel-body">
+                <label class="field"><span>键模式预设</span><select id="lx-preset" data-zen-select><option value="ay">作者_年</option><option value="aty">作者_题名_年</option><option value="first">首作者_年</option><option value="numeric">数字序号</option><option value="custom">自定义</option></select></label>
+                <label class="field"><span>键模式（{author} {first} {title} {year} {id}）</span><input id="lx-pattern" value="{{{author}}}_{{{year}}}" /></label>
+                <div id="lx-preview" class="zr-preview"></div>
+                <div class="zr-row">
+                  <button class="menu-btn primary" id="lx-gen">生成 citekey</button>
+                  <button class="menu-btn" id="lx-check">校验键</button>
+                </div>
+                <label class="zr-switch"><span>固定已手动修改的键</span><input type="checkbox" id="lx-pin" data-zen-switch /></label>
+                <button class="menu-btn" id="lx-refresh">刷新全部键</button>
+                <label class="field"><span>导出格式</span><select id="lx-format" data-zen-select><option value="bibtex">BibTeX</option><option value="biblatex">BibLaTeX</option><option value="better-biblatex">Better BibLaTeX</option></select></label>
+                <label class="zr-switch"><span>Keep updated（自动同步）</span><input type="checkbox" id="lx-keep" data-zen-switch /></label>
+                <div class="zr-row">
+                  <button class="menu-btn primary" id="lx-export">导出全部 .bib</button>
+                  <button class="menu-btn" id="lx-export-selected">导出选中 .bib</button>
+                  <button class="menu-btn" id="lx-copy-cite">复制引文命令</button>
+                </div>
+              </div>
+            </div>
+            <div class="zr-stack">
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">推送与挂接</span></div>
+                <div class="panel-body">
+                  <label class="field"><span>目标编辑器</span><select id="lx-editor" data-zen-select><option>TeXstudio</option><option>Emacs</option><option>Kile/LyX</option><option>Vim</option><option>WinEdt</option></select></label>
+                  <div class="zr-row"><button class="menu-btn" id="lx-push">推送引文</button><button class="menu-btn" id="lx-overleaf">Overleaf 同步</button></div>
+                  <button class="menu-btn" id="lx-aux">解析 .aux 生成子库</button>
+                  <label class="zr-switch"><span>双语字段 langid</span><input type="checkbox" id="lx-langid" data-zen-switch /></label>
+                  <button class="menu-btn" id="lx-snippet">生成 biblatex 挂接片段</button>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-head"><span class="panel-title">工作流</span></div>
+                <div class="panel-body">
+                  <p class="hint">Markdown / Pandoc / citeproc-CSL · Typst + Hayagriva。自包含 TeX 参考文献用内联 thebibliography。</p>
+                  <button class="menu-btn" id="lx-workflow">复制工作流说明</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 导出 -->
+        <section class="view" id="view-export">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">格式导出</span></div>
+              <div class="panel-body">
+                <label class="field"><span>格式</span><select id="ex-format" data-zen-select></select></label>
+                <label class="zr-switch"><span>公式安全（防表格注入）</span><input type="checkbox" id="ex-formula-safe" data-zen-switch /></label>
+                <div class="zr-row"><button class="menu-btn primary" id="ex-download">下载</button><button class="menu-btn" id="ex-clipboard">复制</button></div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">备份与互转</span></div>
+              <div class="panel-body">
+                <div class="zr-row"><button class="menu-btn" id="ex-backup">导出备份</button><button class="menu-btn" id="ex-restore">导入备份</button><input type="file" id="ex-restore-file" accept=".json" hidden /></div>
+                <div class="zr-row"><button class="menu-btn" id="ex-card-pack">导出 ZenCard 包</button><button class="menu-btn" id="ex-publication">生成出版列表</button></div>
+                <button class="menu-btn" id="ex-validate">题录校验</button>
+                <div id="ex-report" class="hint"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 协作 -->
+        <section class="view" id="view-share">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">云同步</span></div>
+              <div class="panel-body"><div id="sh-cloud"></div><button class="menu-btn" id="sh-sync">立即同步</button></div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">共享与权限</span></div>
+              <div class="panel-body">
+                <label class="field"><span>共享频道</span><select id="sh-channel" data-zen-select><option value="documents">documents</option><option value="notes.english">notes.english</option><option value="data.tables">data.tables</option></select></label>
+                <div id="sh-groups" class="zr-list"></div>
+                <div class="zr-row"><button class="menu-btn" id="sh-new-group">新建群组</button><button class="menu-btn" id="sh-conflict">冲突检查</button></div>
+                <p class="hint">团队数据亦可通过 SQL Server / Postgres / Git 共享 .bib。</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 互通（AI 全部在 AI 工作区） -->
+        <section class="view" id="view-bridge">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">AI 工作区集成</span></div>
+              <div class="panel-body">
+                <p class="hint">本页不运行生成式 AI。摘要、元数据补全、期刊推荐、OCR、注释总结等全部在 AI 工作区完成；此处只提供只读快照与共享通道。</p>
+                <label class="field"><span>快照范围</span><select id="br-scope" data-zen-select><option value="selected">选中条目</option><option value="library">全部文库</option><option value="annotations">批注与知识卡片</option></select></label>
+                <div class="zr-row">
+                  <button class="menu-btn primary" id="br-send">发送到 AI 工作区</button>
+                  <button class="menu-btn" id="br-copy">复制快照 Markdown</button>
+                </div>
+                <button class="menu-btn" id="br-open">打开 AI 工作区</button>
+                <div id="br-preview" class="zr-preview"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">接收 AI 回传</span></div>
+              <div class="panel-body">
+                <p class="hint">AI 工作区返回的 ZenCard 会自动合并到知识卡片；共享文档进入 AI 收件箱作为下次对话上下文。</p>
+                <div id="br-inbox" class="zr-list"></div>
+                <button class="menu-btn" id="br-refresh">刷新收件箱</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 设置 -->
+        <section class="view" id="view-settings">
+          <div class="zr-grid2">
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">偏好</span></div>
+              <div class="panel-body">
+                <label class="zr-switch"><span>深色主题</span><input type="checkbox" id="st-dark" data-zen-switch /></label>
+                <label class="field"><span>正文字体</span><select id="st-font" data-zen-select><option value="literata">Literata</option><option value="song">宋体</option><option value="mono">等宽</option></select></label>
+                <label class="field"><span>字号</span><select id="st-size" data-zen-select><option>12</option><option selected>14</option><option>16</option><option>18</option></select></label>
+                <button class="menu-btn" id="st-shortcuts">快捷键说明</button>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-head"><span class="panel-title">存储与同步</span></div>
+              <div class="panel-body">
+                <label class="field"><span>默认 citekey 模式</span><input id="st-pattern" /></label>
+                <label class="field"><span>WebDAV</span><input id="st-webdav" placeholder="可选" /></label>
+                <button class="menu-btn" id="st-save">保存设置</button>
+              </div>
+            </div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">关于与数据</span></div>
+            <div class="panel-body">
+              <p class="hint" id="st-about">文献工作台 · 面向人文社科的检索、精读与 LaTeX 工作流。</p>
+              <div id="st-stats" class="zr-preview"></div>
+              <div class="zr-row">
+                <button class="menu-btn" id="st-export-all">导出全部数据</button>
+                <button class="menu-btn" id="st-clear">清空全部数据</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="status"><span><i class="dot"></i>文献工作台 · 数据仅存本地 · AI 在 AI 工作区</span><span id="save-indicator" class="hint"></span><span id="status-text"></span></footer>
+    </div>
+
+    <script type="module" src="zen-refmgr.js"></script>
+  </body>
+</html>

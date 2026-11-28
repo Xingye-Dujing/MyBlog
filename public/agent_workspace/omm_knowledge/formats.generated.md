@@ -36,6 +36,8 @@
   - unsupported（—）
 - [planner · 日程安排](#planner)
   - backup（.json）
+- [refmgr · 文献工作台](#refmgr)
+  - snapshot（.json）
 - [redact · 文档脱敏工具](#redact)
   - unsupported（—）
 - [search · 智能搜索](#search)
@@ -610,6 +612,63 @@
   "recursBy": {
     "p1": []
   }
+}
+```
+
+---
+
+<a id="refmgr"></a>
+
+## refmgr · 文献工作台
+
+### `snapshot` · .json
+
+- 契约：format=`omm.refmgr.snapshot`，version=`1`
+- 实现源码：`public/zen-refmgr.js`
+- 深度校验器：`v_refmgr`
+- 硬门槛：app=refmgr；v 数字 1；refs 是数组
+
+| 字段 | 类型 | 必需 |
+|---|---|---|
+| `format` | string | 是 |
+| `app` | string | 是 |
+| `v` | number | 是 |
+| `scope` | string | 是 |
+| `refs` | array | 是 |
+| `annotations` | array | 是 |
+| `cards` | array | 是 |
+| `tasks` | array | 是 |
+
+最小示例：
+
+```json
+{
+  "format": "omm.refmgr.snapshot",
+  "app": "refmgr",
+  "v": 1,
+  "scope": "selected",
+  "exportedAt": "2026-01-01T00:00:00Z",
+  "style": "GB/T 7714-2025 顺序编码",
+  "refs": [
+    {
+      "id": "ref1",
+      "type": "article",
+      "title": "文献题名",
+      "authors": [
+        "张三"
+      ],
+      "year": "2025",
+      "venue": "中国社会科学",
+      "doi": "10.1000/xxxx",
+      "lang": "zh-CN",
+      "tags": [
+        "方法"
+      ]
+    }
+  ],
+  "annotations": [],
+  "cards": [],
+  "tasks": []
 }
 ```
 

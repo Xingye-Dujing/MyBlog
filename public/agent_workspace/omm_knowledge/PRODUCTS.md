@@ -1,6 +1,6 @@
 # 静书房 / OMM-ZEN 产品总览
 
-共 20 个产品 + 工作台。所有产品页在独立 origin 运行，
+共 21 个产品 + 工作台。所有产品页在独立 origin 运行，
 跨产品内容请通过 ZenCard 与共享频道（documents、notes.english、data.tables）传递。
 
 ## 静 · 静书房（hub）
@@ -32,6 +32,45 @@
 - 常见坑：
   - 产品页各自独立 origin，localStorage/IndexedDB 互不相通；跨端口通信必须走 OMMShare 共享空间。
   - 导入的第三方插件只能是 static 运行时；AI 工作区是官方内置、带 Python 后端的产品。
+
+## 文 · 文献工作台（refmgr）
+
+- 用途：人文社科文献管理：采集、PDF 精读、知识组织、引用与 LaTeX 工作流。
+- 端口/入口：8332 / omm-refmgr.html（static）
+- 共享频道：documents、notes.english、data.tables
+- AI：本页不运行生成式 AI。window.ZenRefAI 提供只读 snapshot()/snapshotMarkdown()/refs()；“互通”页通过 OMMShare 以 format omm.refmgr.snapshot 发往 AI 工作区。摘要、元数据补全、期刊推荐、OCR、注释总结等 AI 任务全部在 AI 工作区完成。
+- 功能：
+  - 采集：手工题录、DOI/ISBN/PMID/arXiv/ADS 标识符、PDF/文件夹拖拽、BibTeX/RIS/CSL JSON/CSV/TSV 导入、按 DOI 查重合并。
+  - 全文：Find Full Text、DOI 批量查找、机构代理（OpenURL/EZproxy/Shibboleth）、附件管理、IndexedDB 存 PDF。
+  - 文库：集合树、智能组、彩色标签、评级/优先级/阅读状态、布尔/正则/全文检索、保存检索式、批量编辑。
+  - 精读：复用 ZenPDF 的 PDF.js 渲染核心，高亮/下划线/删除线/手绘/便签/截图 OCR/图像剪切、跨文档批注浏览。
+  - 知识：引文/摘要/笔记卡片、按分类生成写作大纲、任务规划（截止日期）、标签分布与卡片类型图表。
+  - 引用：GB/T 7714-2025、法学引注手册、中国社会科学、Chicago/MLA/APA 等样式，脚注/文内引用、文献表、Quick Copy。
+  - LaTeX：citekey 生成与固定、BibTeX/BibLaTeX/Better BibLaTeX 导出与 Keep updated、推送 TeX 编辑器、Overleaf、.aux 解析子库、双语 langid。
+  - 导出：20 余种格式、ZenCard 包、ZenBackup 备份、出版列表、题录校验。
+  - 协作：ZenCloud 云面板、共享频道、群组权限、冲突检测。
+- 数据落点：
+  - localStorage：zen.refmgr.v1（refs/anns/kcards/tasks/collections/searches/settings）。
+  - IndexedDB：zen-refmgr（files 仓，PDF 与附件的 blob）。
+  - 共享收件箱：omm.bridge.inbox.v1；共享频道 documents / notes.english / data.tables。
+- 格式：
+  - 备份：ZenBackup.collect 清单，products[0].id=refmgr，data 为完整工作区 JSON。
+  - 共享快照：{app:"refmgr",v:1,scope,exportedAt,style,refs[],annotations[],cards[],tasks[]}。
+  - 题录：{id,type,citekey,title,authors[],year,venue,volume,issue,pages,doi,lang,tags[],abstract,attachments[],collectionIds[]}。
+  - 批注：{id,refId,page,type,rect,text,createdAt}；知识卡片：{id,kind,text,categoryId}。
+  - ZenCard 包：{format:"zen-card-pack",v:1,cards[]}，与 AI 工作区接收格式一致。
+- 最佳实践：
+  - 所有 AI 请求都由 AI 工作区发起；本页只产出快照，不持有密钥、不直接调用模型 API。
+  - 传给 AI 的条目要带 language 字段（zh-CN / en-US），否则中英混排的参考文献会被错误截断。
+  - 向 AI 发送前先确认 scope：selected 只发选中条目，library 发全部，annotations 发批注与知识卡片，避免灌入过多上下文。
+  - 导出 .bib 优先用 BibLaTeX 变体；中文文献保留 langid=chinese。
+  - 题录校验要检查作者、年卷期页、DOI 与类型码；预印本用 preprint 类型以获得正确类型码。
+  - PDF 文本提取走 ZenPDF.textItems；页面只做渲染与批注，不自建第二套 PDF 引擎。
+- 常见坑：
+  - 页面 origin 相互隔离，不得直接读写 AI 工作区的 localStorage；跨产品只能走 OMMShare 共享频道。
+  - 网页快照与跨库检索依赖浏览器 Connector/AI 工作区，离线页面不直连外部数据库。
+  - 恢复备份是替换语义，操作前必须先导出当前备份。
+  - 不要用原生 dialog/confirm；统一 ZenUI。不要内联 style；所有样式进 zen/products/refmgr.css 的 zen.product 层。
 
 ## 标 · 文本标注（annotate）
 

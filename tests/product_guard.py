@@ -84,6 +84,8 @@ FORMAT_CONTRACTS = [
     ("data.md", ["public/omm-data.html"], ["rows", "tables"]),
     ("english.md", ["public/omm-english.html"], ["books", "prog"]),
     ("planner.md", ["public/omm-planner.html"], ["planners", "version"]),
+    ("refmgr.md", ["public/zen-refmgr.js"],
+     ["omm.refmgr.snapshot", "annotations", "cards", "tasks"]),
     ("visualization.md", ["public/omm-visualization.html"],
      ["zenviz-right-properties", "version"]),
     ("table.md", ["public/lib/zen-table.js"], ["omm-table-workflow", "nodes", "connections"]),
@@ -101,6 +103,7 @@ SHARED_MODULES = [
     "public/omm-embed.js", "public/omm-share.js", "public/omm-desktop.js",
     "public/lib/zen-crypto.js", "public/lib/omm-bridge.js", "public/lib/zen-job.js",
     "public/lib/zen-cloud.js", "public/lib/zen-html.js", "public/lib/zen-csv.js",
+    "public/lib/zen-pdf.js",
     "public/zen/components/layer.js", "public/zen/components/toast.js",
     "public/zen/components/dialog.js", "public/zen/components/select.js",
     "public/zen/components/menu.js", "public/zen/components/popover.js",
@@ -123,7 +126,7 @@ SHARED_MODULES = [
 # cards themselves instead of mounting the floating "card" button.
 BRIDGE_PRODUCTS = {
     "annotate", "corpus", "data", "english", "latex", "mdforge",
-    "message", "planner", "redact", "search", "visualization", "writer",
+    "message", "planner", "redact", "refmgr", "search", "visualization", "writer",
 }
 
 # A URL matching this is never a local-file reference.

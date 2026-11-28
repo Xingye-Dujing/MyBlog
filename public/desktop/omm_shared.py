@@ -233,21 +233,8 @@ MODE_VERSIONED = "versioned"
 MODES = (MODE_OVERWRITE, MODE_VERSIONED)
 DEFAULT_MODE = MODE_VERSIONED
 
-APP_NAMES = {
-    "ai": "AI 工作区",
-    "annotate": "文本标注",
-    "corpus": "英语语料库",
-    "data": "数据工作台",
-    "english": "六级备考",
-    "latex": "LaTeX 编译工作台",
-    "mdforge": "Markdown 铸造台",
-    "message": "消息同步",
-    "planner": "日程安排",
-    "redact": "文档脱敏工具",
-    "visualization": "可视化图表",
-    "writer": "所思所想",
-    "hub": "静书房",
-}
+APP_NAMES = {app_id: item.get("name") or app_id for app_id, item in PLUGIN_BY_ID.items()}
+APP_NAMES["hub"] = "静书房"
 
 # Desktop capabilities are granted by the server, never accepted from a page or
 # plugin manifest. Imported/unknown static plugins get only the harmless status

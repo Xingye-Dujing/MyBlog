@@ -12,7 +12,7 @@ import re
 from typing import Any, Dict, List
 
 PLUGIN_API = 1
-VERSION = "1.0.46"
+VERSION = "1.0.47"
 
 
 def version_key(value: Any) -> tuple:
@@ -48,6 +48,7 @@ DESKTOP_EXE_NAMES = {
     "message": "OMM-Message",
     "planner": "OMM-Planner",
     "redact": "OMM-Redact",
+    "refmgr": "OMM-RefMgr",
     "search": "OMM-Search",
     "visualization": "OMM-Visualization",
     "writer": "OMM-Writer",
@@ -65,7 +66,7 @@ BUILTIN_PLUGINS: List[Dict[str, Any]] = [
         "id": "ai",
         "name": "AI 工作区",
         "glyph": "智",
-        "description": "静书房专属 Agent · 20 产品技能与最佳实践",
+        "description": "静书房专属 Agent · 21 产品技能与最佳实践",
         "entry": "omm-ai.html",
         "port": 8328,
         "runtime": "ai",
@@ -362,6 +363,23 @@ BUILTIN_PLUGINS: List[Dict[str, Any]] = [
         "runtime": "lambda",
         "order": 122,
         "share": {"channels": [{"id": "documents", "role": "publish"}]},
+    },
+    {
+        "id": "refmgr",
+        "name": "文献工作台",
+        "glyph": "文",
+        "description": "文献采集 · PDF 精读 · 引用与 LaTeX · AI 工作区互通",
+        "entry": "omm-refmgr.html",
+        "version": "1.0.0",
+        "port": 8332,
+        "runtime": "static",
+        "vendor": ["pdfjs"],
+        "order": 124,
+        "share": {"channels": [
+            {"id": "documents", "role": "both"},
+            {"id": "notes.english", "role": "both"},
+            {"id": "data.tables", "role": "both"},
+        ]},
     },
 ]
 
