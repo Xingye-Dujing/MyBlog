@@ -1,5 +1,5 @@
 param(
-  [string]$Tag = 'v1.0.57',
+  [string]$Tag = 'v1.0.58',
   [string]$PrevTag = 'v1.0.16'
 )
 # Publish the newest catalog.json onto the previous release as well.
