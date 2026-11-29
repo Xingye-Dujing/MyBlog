@@ -230,19 +230,20 @@
 
 ## T · LaTeX 编译工作台（latex）
 
-- 用途：编写 TeX 并由本地服务实时编译 PDF、预览与排错（ZenLatex）。
+- 用途：编写 TeX 并由本地服务生成 PDF / DOCX、预览与排错（ZenLatex）。
 - 端口/入口：8123 / omm-latex.html（latex）
 - 共享频道：documents
 - AI：json-specs/latex.md 给出单文件 .tex 的提示词：中文用 ctexart、英文用 article，原生 TikZ/pgfplots 图表，不引用外部文件。
 - 功能：
   - 内置模板起步；编辑 .tex 后自动/手动编译（xelatex/pdflatex/lualatex，1–3 遍）。
   - PDF.js 预览、错误日志、导出 PDF/PNG；可指定 MiKTeX 路径。
+  - 可选输出 PDF、DOCX 或两者；DOCX 复用 tex2word 与中文论文后处理，桌面版内嵌 helper，无需安装 Python。
 - 数据落点：
-  - localStorage 前缀 zentex.：document、templates、editor、engine、passes、auto、api、radius 等。
-  - 配置：%LOCALAPPDATA%/OMM-ZEN/miktex.json（TeX 可执行目录）。
+  - localStorage 前缀 zentex.：document、templates、editor、engine、passes、output、docxZh、auto、api 等。
+  - 配置：%LOCALAPPDATA%/OMM-ZEN/miktex.json（TeX 可执行目录、tex2word 根目录）。
 - 格式：
   - 文件导入仅 .tex 纯文本；没有 JSON 导入。
-  - 导出 main.tex 或逐页 PNG。
+  - 导出 main.tex、main.pdf、main.docx 或逐页 PNG。
 - 最佳实践：
   - 输出完整、自包含的单文件 .tex，不要 \input / \include / \bibliography{}，不要引用本机图片路径。
   - 中文文档用 ctexart，英文用 article；数学环境成对闭合。
@@ -253,6 +254,7 @@
 - 常见坑：
   - 不要生成需要 shell escape 或外部宏包下载的复杂文档。
   - 不要把图片写成绝对路径。
+  - DOCX 不是像素级 1:1；编号、目录、引用和页码需在 Word 中 Ctrl+A → F9 刷新。
 
 ## M · Markdown 铸造台（mdforge）
 

@@ -144,7 +144,7 @@
 
         <section class="panel view-pane" id="view-pane">
           <div class="panel-head">
-            <span class="panel-title">PDF</span>
+            <span class="panel-title" id="preview-title">PDF</span>
             <div class="panel-head-right pdf-controls">
               <button class="ghost-btn" id="btn-zoom-out" title="缩小">−</button>
               <span class="pdf-zoom-label" id="zoom-label">适应宽度</span>
@@ -179,6 +179,13 @@
       <div class="data-right">
         <button class="data-btn" id="btn-swap">左右调换</button>
         <button class="data-btn" id="btn-insert">插入片段</button>
+        <span class="output-select-wrap">
+          <select id="sel-output" title="编译输出格式" data-zen-select>
+            <option value="pdf">PDF</option>
+            <option value="docx">DOCX</option>
+            <option value="both">PDF + DOCX</option>
+          </select>
+        </span>
         <button class="data-btn" id="btn-download">下载 PDF</button>
         <button class="data-btn" id="btn-export">导出 .tex</button>
         <button class="data-btn cancel" id="btn-cancel" type="button" hidden>中止编译</button>
@@ -202,6 +209,8 @@
           tex: '',
           engine: 'xelatex',
           passes: 2,
+          output: 'pdf', // pdf | docx | both
+          docxZh: true, // DOCX 中文论文后处理（题注、三线表、首行缩进、页码等）
           auto: true, // 改动后自动编译（停顿即编译）
           autoLoad: true, // 载入模板 / 导入 .tex 后立即编译
           autoDelay: 900, // 停顿编译延时（ms）：300 / 600 / 900 / 1500 / 2500
@@ -221,8 +230,9 @@
           zoom: 1, // PDF 阅读器缩放倍率（相对于适应宽度）
           fit: true, // PDF 是否处于适应宽度模式
           apiBase: '',
-          service: null, // {engines, miktex}
+          service: null, // {engines, miktex, tex2word}
           lastKey: '',
+          lastOutputs: { pdf: false, docx: false },
           pages: 0,
           ms: 0,
           errors: [],
@@ -745,6 +755,9 @@
               ['passes:2', '编译两遍（目录与引用）', true, state.passes === 2],
               ['passes:3', '编译三遍', true, state.passes === 3],
               ['sep'],
+              ['label', 'DOCX 转换'],
+              ['toggle:docxzh', '中文论文排版后处理', true, state.docxZh],
+              ['sep'],
               ['toggle:auto', '改动后自动编译（停顿即编译）', true, state.auto],
               ['sep'],
               ['label', '自动编译策略'],
@@ -757,7 +770,11 @@
               [
                 'service',
                 state.service
-                  ? '本地服务已连接 · MiKTeX ' + state.service.miktex
+                  ? '本地服务已连接 · MiKTeX ' +
+                    (state.service.miktex || '未知') +
+                    (state.service.tex2word && state.service.tex2word.available
+                      ? ' · tex2word 可用'
+                      : ' · tex2word 不可用')
                   : '本地服务未连接',
               ],
             ],
@@ -773,7 +790,8 @@
               ['shortcuts', '快捷键'],
             ],
             export: [
-              ['download', '下载 PDF（矢量·无损）'],
+              ['download', '下载 PDF（矢量·无损）', !!state.lastOutputs.pdf],
+              ['download-docx', '下载 DOCX（可编辑）', !!state.lastOutputs.docx],
               ['export', '导出 .tex 源码'],
               ['sep'],
               ['label', '导出 PNG 分辨率'],
@@ -1002,6 +1020,13 @@
               return setStatus(
                 state.autoLoad ? '载入/导入后自动编译 · 开' : '载入/导入后自动编译 · 关',
               )
+            case 'toggle:docxzh':
+              state.docxZh = !state.docxZh
+              LS.set('docxZh', state.docxZh ? '1' : '0')
+              buildDropdownsIfOpen('build')
+              return setStatus(
+                state.docxZh ? 'DOCX 中文论文后处理 · 开' : 'DOCX 中文论文后处理 · 关',
+              )
             case 'import':
               closeDropdowns()
               return $id('file-input').click()
@@ -1011,6 +1036,9 @@
             case 'download':
               closeDropdowns()
               return downloadPdf()
+            case 'download-docx':
+              closeDropdowns()
+              return downloadDocx()
             case 'export-png':
               closeDropdowns()
               return exportPng(true)
@@ -1116,8 +1144,14 @@
           downloadBlob(new Blob([state.tex], { type: 'text/x-tex;charset=utf-8' }), 'main.tex')
           setStatus('已导出 main.tex')
         }
+        function hasPdf() {
+          return !!state.lastKey && !!state.lastOutputs.pdf
+        }
+        function hasDocx() {
+          return !!state.lastKey && !!state.lastOutputs.docx
+        }
         function downloadPdf() {
-          if (!state.lastKey) return toast('请先编译')
+          if (!hasPdf()) return toast('请先编译生成 PDF')
           const a = document.createElement('a')
           a.href = pdfUrl()
           a.download = 'main.pdf'
@@ -1126,13 +1160,66 @@
           a.remove()
           setStatus('已开始下载 PDF')
         }
+        function downloadDocx() {
+          if (!hasDocx()) return toast('请先编译生成 DOCX')
+          const a = document.createElement('a')
+          a.href = docxUrl()
+          a.download = 'main.docx'
+          document.body.appendChild(a)
+          a.click()
+          a.remove()
+          setStatus('已开始下载 DOCX')
+        }
+        function downloadCurrent() {
+          if (hasPdf() && hasDocx()) {
+            openModal(
+              '下载产物',
+              '<div class="artifact-actions">' +
+                '<button class="ghost-btn" type="button" data-download="pdf">下载 PDF</button>' +
+                '<button class="ghost-btn" type="button" data-download="docx">下载 DOCX</button>' +
+                '</div>',
+            )
+            return
+          }
+          if (hasPdf()) return downloadPdf()
+          if (hasDocx()) return downloadDocx()
+          toast('请先编译')
+        }
+        function refreshDownloadButton() {
+          const btn = $id('btn-download')
+          if (!btn) return
+          btn.textContent = hasPdf() && hasDocx() ? '下载产物' : hasDocx() ? '下载 DOCX' : '下载 PDF'
+          const title = $id('preview-title')
+          if (title) title.textContent = hasPdf() ? 'PDF' : hasDocx() ? 'DOCX' : '预览'
+          const zoom = $id('zoom-label')
+          if (zoom) zoom.textContent = hasPdf() ? (state.fit ? '适应宽度' : Math.round(state.zoom * 100) + '%') : '—'
+          ;['btn-zoom-out', 'btn-zoom-in', 'btn-fit'].forEach((id) => {
+            const el = $id(id)
+            if (el) el.disabled = !hasPdf()
+          })
+        }
+        function showDocxReady() {
+          clearPdfPages()
+          const status = $id('pdf-status')
+          if (status) status.classList.remove('compile-progress')
+          showPdfStatus(
+            '<div class="pdf-empty docx-ready">' +
+              '<h2>DOCX 已生成</h2>' +
+              '<p>可编辑 Word 文档已保存到本次编译产物。</p>' +
+              '<button class="ghost-btn" type="button" data-download="docx">下载 DOCX</button>' +
+              '<p class="hint">在 Word 中按 Ctrl+A → F9 可刷新目录、编号、引用与页码。</p>' +
+              '</div>',
+            true,
+          )
+          refreshDownloadButton()
+        }
         function printPdf() {
-          if (!state.lastKey) return toast('请先编译')
+          if (!hasPdf()) return toast('请先编译生成 PDF')
           const w = window.open(pdfUrl(), '_blank')
           if (!w) toast('浏览器拦截了新窗口')
         }
         function exportPng(all) {
-          if (!state.lastKey) return toast('请先编译')
+          if (!hasPdf()) return toast('请先编译生成 PDF')
           const dpi = state.pngDpi || 300
           const scale = dpi / 72 // PDF 1pt = 1/72 inch → 该缩放即目标 DPI
           setStatus('正在导出 PNG（' + dpi + ' DPI）…')
@@ -1166,6 +1253,9 @@
         }
         function pdfUrl() {
           return normalizeServiceBase(state.apiBase) + '/pdf?key=' + encodeURIComponent(state.lastKey)
+        }
+        function docxUrl() {
+          return normalizeServiceBase(state.apiBase) + '/docx?key=' + encodeURIComponent(state.lastKey)
         }
         function splitProblems() {
           const hard = []
@@ -1944,9 +2034,17 @@
               '<p style="font-size:10.5px;line-height:1.9;color:var(--faint);margin-top:4px">' +
               '填 <code>xelatex.exe</code> 所在的目录；留空则自动探测。' +
               '设置保存在本机，下次启动仍然有效。</p>' +
+              '<h4>tex2word 路径</h4>' +
+              '<div class="field"><label>项目根目录（包含 .venv 与 tools）</label>' +
+              '<input id="tex2word-input" spellcheck="false" value="' +
+              esc((state.service && state.service.tex2word && state.service.tex2word.root) || '') +
+              '" placeholder="E:\\tex2word" /></div>' +
+              '<p class="svc-hint">' +
+              '桌面版优先使用 EXE 内嵌 helper，无需安装 Python。源码开发模式可在这里指向 tex2word 项目根目录；留空恢复自动探测。</p>' +
               '<div style="display:flex;gap:6px;padding-top:10px">' +
               '<button class="ghost-btn" data-svc="save">保存并连接</button>' +
               '<button class="ghost-btn" data-svc="miktex">保存 MiKTeX 路径</button>' +
+              '<button class="ghost-btn" data-svc="tex2word">保存 tex2word 路径</button>' +
               '<button class="ghost-btn" data-svc="clear">恢复同源</button>' +
               '</div>' +
               '<div id="svc-msg" style="font-size:10px;color:var(--dim);padding-top:9px;line-height:1.8"></div>',
@@ -2018,6 +2116,47 @@
             }
           }
         }
+        async function saveTex2wordInput() {
+          const msg = $id('svc-msg')
+          const input = $id('tex2word-input')
+          const value = input ? input.value.trim() : ''
+          if (msg) {
+            msg.textContent = '正在保存 tex2word 路径 …'
+            msg.style.color = 'var(--zen-ink-dim)'
+          }
+          try {
+            const res = await fetchWithTimeout(
+              (state.apiBase || '') + '/api/config',
+              {
+                method: 'POST',
+                mode: 'cors',
+                credentials: 'omit',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tex2word_root: value }),
+              },
+              12000,
+            )
+            const data = await res.json().catch(() => ({}))
+            if (!res.ok || !data.ok) throw new Error(data.error || '保存失败')
+            if (state.service) state.service.tex2word = data.tex2word
+            if (input) input.value = data.tex2word_root || ''
+            const available = !!(data.tex2word && data.tex2word.available)
+            if (msg) {
+              msg.textContent = available
+                ? 'tex2word 已可用：' + (data.tex2word.kind === 'bundled' ? '内嵌 helper' : data.tex2word.root)
+                : '已保存，但当前未检测到 tex2word。'
+              msg.style.color = available ? 'var(--zen-green)' : 'var(--zen-err)'
+            }
+            toast(available ? 'tex2word 已就绪' : '未检测到 tex2word', !available)
+            updateChip()
+            if (available && state.output !== 'pdf') compile(true)
+          } catch (e) {
+            if (msg) {
+              msg.textContent = '保存失败：' + (e && e.message ? e.message : String(e || ''))
+              msg.style.color = 'var(--zen-err)'
+            }
+          }
+        }
         function updateChip() {
           const chip = $id('engine-chip')
           const name = { xelatex: 'XeLaTeX', pdflatex: 'pdfLaTeX', lualatex: 'LuaLaTeX' }[
@@ -2027,8 +2166,15 @@
             chip.textContent = '本地服务未连接'
             return
           }
+          const tex2wordOk = !!(state.service.tex2word && state.service.tex2word.available)
+          if (state.output === 'docx') {
+            chip.textContent = 'tex2word · ' + (tex2wordOk ? '可用' : '不可用')
+            return
+          }
           const ok = state.service.engines[state.engine]
-          chip.textContent = name + (ok ? ' · MiKTeX ' + state.service.miktex : ' · 不可用')
+          chip.textContent =
+            name + (ok ? ' · MiKTeX ' + (state.service.miktex || '') : ' · 不可用') +
+            (state.output === 'both' ? ' · tex2word ' + (tex2wordOk ? '可用' : '不可用') : '')
         }
 
         /* ===================== 编译 ===================== */
@@ -2185,11 +2331,12 @@
           const engineName =
             { xelatex: 'XeLaTeX', pdflatex: 'pdfLaTeX', lualatex: 'LuaLaTeX' }[state.engine] ||
             state.engine
+          const outputName = { pdf: 'PDF', docx: 'DOCX', both: 'PDF + DOCX' }[state.output] || 'PDF'
           showPdfStatus(
             '<div class="pdf-busy"><div class="bar"><i></i></div><span>' +
               esc(message || '正在编译') +
               '</span><small style="display:block;margin-top:2px;color:var(--faint);font-size:8px;letter-spacing:.5px;">' +
-              esc(engineName) +
+              esc(engineName + ' · ' + outputName) +
               '</small></div>',
             true,
           )
@@ -2255,7 +2402,11 @@
           const compileVersion = state.editVersion
           const engine = state.engine
           const passes = state.passes
+          const outputFormat = state.output
+          const docxZh = state.docxZh
           state.lastKey = ''
+          state.lastOutputs = { pdf: false, docx: false }
+          refreshDownloadButton()
           state.pages = 0
           state.ms = 0
           state.errors = []
@@ -2288,9 +2439,6 @@
               if (!serviceOk) throw new Error('未检测到本地编译服务，请启动 server/latex-serve.py 后重试。')
             }
             if (task.cancelRequested || task.controller.signal.aborted) return
-            // 记录本次真正送给编译服务的源码；服务未连接时不算已编译。
-            state.lastCompiledTex = source
-
             let r = await fetchWithTimeout(
               state.apiBase + '/api/compile',
               {
@@ -2303,10 +2451,12 @@
                   engine,
                   passes,
                   mainfile: 'main.tex',
+                  format: outputFormat,
+                  docx_zh: docxZh,
                 }),
                 signal: task.controller.signal,
               },
-              300000,
+              outputFormat === 'pdf' ? 300000 : 600000,
             )
             let j = await r.json()
 
@@ -2337,10 +2487,12 @@
                     engine,
                     passes,
                     mainfile: 'main.tex',
+                    format: outputFormat,
+                    docx_zh: docxZh,
                   }),
                   signal: task.controller.signal,
                 },
-                300000,
+                outputFormat === 'pdf' ? 300000 : 600000,
               )
               j = await r.json()
             }
@@ -2356,7 +2508,7 @@
             if (!r.ok && !j.ok) {
               throw new Error(j.error || 'HTTP ' + r.status)
             }
-            if (j.ok && !j.key) throw new Error('编译服务未返回 PDF key')
+            if ((j.ok || j.partial) && !j.key) throw new Error('编译服务未返回产物 key')
 
             const stale = compileVersion !== state.editVersion
             state.log = j.log || ''
@@ -2372,17 +2524,27 @@
               return
             }
 
-            if (j.ok) {
+            if (j.ok || j.partial) {
+              const outputs = j.outputs || { pdf: !!j.key, docx: false }
               const pdfChanged = state.lastKey !== j.key
               state.lastKey = j.key
-              state.pages = j.pages || 0
-              if (pdfChanged) state.curPage = 1
+              state.lastOutputs = { pdf: !!outputs.pdf, docx: !!outputs.docx }
+              state.pages = outputs.pdf ? j.pages || 0 : 0
+              if (pdfChanged && outputs.pdf) state.curPage = 1
               $id('meta-pages').textContent = state.pages || '-'
-              $id('editor-msg').textContent = ''
+              $id('editor-msg').textContent = j.partial ? '部分成功 · 可下载已生成的产物' : ''
+              if (j.ok) state.lastCompiledTex = source
               const hard = state.errors.filter((e) => e.level !== 'warning').length
               const soft = state.errors.length - hard
+              const produced = []
+              if (outputs.pdf) produced.push('PDF ' + state.pages + ' 页')
+              if (outputs.docx) produced.push('DOCX')
               const statusParts = [
-                '编译成功 · ' + state.pages + ' 页 · ' + (state.ms / 1000).toFixed(1) + 's',
+                (j.partial ? '部分成功 · ' : '编译成功 · ') +
+                  produced.join(' + ') +
+                  ' · ' +
+                  (state.ms / 1000).toFixed(1) +
+                  's',
               ]
               if (hard)
                 statusParts.push({
@@ -2395,7 +2557,9 @@
                   className: 'status-warning-count',
                 })
               setStatusRich(statusParts)
-              await renderPdf()
+              refreshDownloadButton()
+              if (outputs.pdf) await renderPdf()
+              else if (outputs.docx) showDocxReady()
             } else {
               $id('meta-pages').textContent = '-'
               const hard = state.errors.filter((e) => e.level !== 'warning').length
@@ -2406,12 +2570,12 @@
               setStatus(
                 detail
                   ? '编译失败 · ' + detail + (countText ? ' · ' + countText + ' 个错误' : '')
-                  : '编译失败 · ' + (countText || '未生成 PDF'),
+                  : '编译失败 · ' + (countText || '未生成所需产物'),
                 'err',
               )
               const failurePanel = $id('pdf-status')
               if (failurePanel) failurePanel.classList.remove('compile-progress')
-              showErrors(detail || '未能生成 PDF')
+              showErrors(detail || '未能生成所需产物')
               $id('editor-msg').textContent = detail ? '编译失败 · ' + detail : '编译失败'
             }
           } catch (e) {
@@ -2503,7 +2667,7 @@
           let html =
             '<div class="compile-error-view">' +
             '<div class="compile-error-top">' +
-            '<div><div class="compile-error-kicker">MiKTeX 编译报告</div>' +
+            '<div><div class="compile-error-kicker">编译 / 转换报告</div>' +
             '<div class="compile-error-title">编译未完成</div></div>' +
             '<div class="compile-error-meta">' +
             '<span class="compile-error-chip">' +
@@ -2558,7 +2722,7 @@
                   : e && e.line
                     ? 'main.tex:' + e.line
                     : 'LaTeX'
-              const raw = String((e && e.msg) || detail || '未生成 PDF')
+              const raw = String((e && e.msg) || detail || '未生成所需产物')
               html +=
                 '<button type="button" class="compile-error-item" data-err="' +
                 all.indexOf(e) +
@@ -2668,7 +2832,9 @@
         function updatePdfZoomLabel() {
           const label = $id('zoom-label')
           if (!label) return
-          label.textContent = state.fit ? '适应宽度' : Math.round(state.zoom * 100) + '%'
+          label.textContent = hasPdf()
+            ? state.fit ? '适应宽度' : Math.round(state.zoom * 100) + '%'
+            : '—'
         }
 
         function updatePdfPageLabel() {
@@ -2767,7 +2933,7 @@
         async function ensurePdfDoc() {
           if (!window.pdfjsLib) throw new Error('PDF 组件未加载')
           const key = state.lastKey
-          if (!key) throw new Error('当前没有可打开的 PDF')
+          if (!key || !hasPdf()) throw new Error('当前没有可打开的 PDF')
           if (pdfDoc && pdfDoc.numPages && pdfDocKey === key) return pdfDoc
           if (pdfDoc) {
             try {
@@ -2817,7 +2983,8 @@
           updatePdfZoomLabel()
           updatePdfPageLabel()
 
-          if (!state.lastKey) {
+          if (!hasPdf()) {
+            if (hasDocx()) return showDocxReady()
             showPdfStatus(
               '<div class="pdf-empty"><h2>暂无 PDF</h2><p>请先编译生成 PDF。</p></div>',
               true,
@@ -2922,7 +3089,7 @@
           const out = [
             hkSection('全局', [
               hkRow('编译', m + ' ↵'),
-              hkRow('下载编译好的 PDF', m + ' S'),
+              hkRow('下载已生成的产物', m + ' S'),
               hkRow('导出 .tex 源码', m + ' ⇧ S'),
               hkRow('导入 .tex 文件', m + ' O'),
               hkRow('编辑器与预览左右调换', m + ' \\'),
@@ -2958,7 +3125,7 @@
 
         const HELP_HTML = [
           '<h4>这是什么</h4>',
-          '<p>ZENTEX 把 LaTeX 编辑器与本地编译器放在同一个页面里：左边写源码，右边直接看到编译出来的 PDF。真正干活的是你本机安装的 <b>MiKTeX</b>，不依赖任何在线服务。</p>',
+          '<p>ZENTEX 把 LaTeX 编辑器与本地编译服务放在同一个页面里：左边写源码，右边预览 PDF 或下载 DOCX。PDF 由本机 <b>MiKTeX</b> 生成；DOCX 由内置或配置的 <b>tex2word</b> 转换，不依赖在线服务。</p>',
           '<h4>怎么用</h4>',
           '<ol>',
           '<li>在本机 <code>public</code> 目录运行 <code>python server/latex-serve.py</code>（默认端口 8123）。</li>',
@@ -2980,6 +3147,8 @@
           '<h4>编译器</h4>',
           '<p>默认 <b>XeLaTeX</b>，因为它是中文排版的首选（配合 <code>ctex</code> 宏包）。纯英文文档可换 pdfLaTeX，速度略快；LuaLaTeX 内核最新，适合复杂宏包。</p>',
           '<p>“编译两遍”用于生成目录、交叉引用与参考文献编号——LaTeX 需要跑两趟才能把页码填回去。</p>',
+          '<h4>PDF 与 DOCX</h4>',
+          '<p>右下角可选择仅 PDF、仅 DOCX 或同时生成两者。DOCX 默认启用中文论文后处理；桌面版使用 EXE 内嵌的 tex2word helper，无需安装 Python。打开 DOCX 后按 Ctrl+A → F9 刷新字段。</p>',
           '<h4>布局</h4>',
           '<p>拖动中间的竖线可以调整两边宽度；“左右调换”把编辑器换到右侧。“视图”菜单里的“背景”会统一作用于整个界面，设置会保存在本地。</p>',
           '<h4>错误定位</h4>',
@@ -3019,7 +3188,7 @@
           window.ZenUI.shortcuts.bind({
             'mod+enter': { run: function () { compile(false) }, allowInput: true },
             'mod+shift+s': { run: function () { exportTex() }, allowInput: true },
-            'mod+s': { run: function () { downloadPdf() }, allowInput: true },
+            'mod+s': { run: function () { downloadCurrent() }, allowInput: true },
             'mod+o': { run: function () { $id('file-input').click() }, allowInput: true },
             'mod+\\': { run: function () { setFlip(!state.flip) }, allowInput: true },
             'mod+0': { run: function () { setFit(true) }, allowInput: true },
@@ -3132,12 +3301,20 @@
           )
           $id('btn-format').addEventListener('click', formatTex)
           $id('btn-copy').addEventListener('click', () => copyText(state.tex, '源码已复制'))
+          $id('sel-output').addEventListener('change', (e) => {
+            const value = ['pdf', 'docx', 'both'].includes(e.target.value) ? e.target.value : 'pdf'
+            state.output = value
+            LS.set('output', value)
+            updateChip()
+            refreshDownloadButton()
+            setStatus('输出格式 · ' + { pdf: 'PDF', docx: 'DOCX', both: 'PDF + DOCX' }[value])
+          })
           $id('btn-compile').addEventListener('click', () => compile(false))
           $id('btn-cancel').addEventListener('click', () =>
             cancelCurrentCompile('正在中止当前编译…', false),
           )
           $id('btn-swap').addEventListener('click', () => setFlip(!state.flip))
-          $id('btn-download').addEventListener('click', downloadPdf)
+          $id('btn-download').addEventListener('click', downloadCurrent)
           $id('btn-export').addEventListener('click', exportTex)
           $id('btn-insert').addEventListener('click', () => {
             openModal(
@@ -3155,6 +3332,12 @@
             )
           })
           document.addEventListener('click', async (e) => {
+            const download = e.target.closest('[data-download]')
+            if (download) {
+              if (download.dataset.download === 'docx') downloadDocx()
+              else downloadPdf()
+              return
+            }
             if (!e.target.closest('.zenui-modal')) return
             if (e.target.closest('#modal-ok')) {
               closeModal()
@@ -3269,10 +3452,11 @@
               return
             }
             const sv = e.target.closest('[data-svc]')
-            if (sv)
-              return sv.dataset.svc === 'miktex'
-                ? saveMiktexInput()
-                : saveServiceInput(sv.dataset.svc === 'clear')
+            if (sv) {
+              if (sv.dataset.svc === 'miktex') return saveMiktexInput()
+              if (sv.dataset.svc === 'tex2word') return saveTex2wordInput()
+              return saveServiceInput(sv.dataset.svc === 'clear')
+            }
             const er = e.target.closest('[data-err]')
             if (er) jumpToError(Number(er.dataset.err))
           })
@@ -3347,7 +3531,7 @@
           window.addEventListener('resize', () => {
             clearTimeout(rt)
             rt = setTimeout(() => {
-              if (state.lastKey) renderPdf()
+              if (hasPdf()) renderPdf()
             }, 180)
           })
         }
@@ -3403,6 +3587,11 @@
           state.engine = ['xelatex', 'pdflatex', 'lualatex'].includes(en) ? en : 'xelatex'
           const ps = Number(LS.get('passes', '2'))
           state.passes = [1, 2, 3].includes(ps) ? ps : 2
+          const output = LS.get('output', 'pdf')
+          state.output = ['pdf', 'docx', 'both'].includes(output) ? output : 'pdf'
+          state.docxZh = LS.get('docxZh', '1') !== '0'
+          const outputSel = $id('sel-output')
+          if (outputSel) outputSel.value = state.output
           state.auto = LS.get('auto', '1') === '1'
           state.autoLoad = LS.get('autoLoad', '1') === '1'
           const ad = Number(LS.get('autoDelay', '900'))
@@ -3425,14 +3614,15 @@
           applyBg(state.bg)
           applySplit()
           applyEditorStyle()
+          refreshDownloadButton()
         }
 
         function showInitialPdfState() {
           showPdfStatus(
             '<div class="pdf-empty pdf-initial-state">' +
               '<h2>等待编译</h2>' +
-              '<p>这里将显示编译后的 PDF。</p>' +
-              '<p class="hint">右侧编辑器中的 LaTeX 会在编译后显示于此，也可以按 Ctrl/⌘ + Enter 立即编译。</p>' +
+              '<p>这里将显示 PDF 预览或 DOCX 产物状态。</p>' +
+              '<p class="hint">在右下角选择 PDF、DOCX 或两者，然后按 Ctrl/⌘ + Enter 立即编译。</p>' +
               '</div>',
             true,
           )

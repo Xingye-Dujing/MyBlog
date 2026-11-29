@@ -5,6 +5,8 @@ import json
 import os
 import re
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from plugin_specs import BUILTIN_PLUGINS, PLUGIN_BY_ID, manifest
@@ -191,6 +193,47 @@ def copy_canvas_framework(dest: Path) -> None:
         shutil.copytree(src, dest / "zen/canvas", dirs_exist_ok=True)
 
 
+def ensure_tex2word_helper() -> Path:
+    """Build the minimal helper once when a desktop/plugin bundle needs it."""
+    name = "tex2word-helper.exe" if os.name == "nt" else "tex2word-helper"
+    artifact = ROOT / "build" / "tex2word-helper" / "dist" / name
+    if artifact.is_file():
+        return artifact
+    root = os.environ.get("OMM_TEX2WORD_ROOT") or os.environ.get("TEX2WORD_ROOT")
+    if not root and os.name == "nt" and Path(r"E:\tex2word").is_dir():
+        root = r"E:\tex2word"
+    if not root:
+        raise RuntimeError(
+            "缺少 tex2word helper。请先运行 public/tools/build_tex2word_helper.py，"
+            "或设置 OMM_TEX2WORD_ROOT 指向 tex2word 项目。"
+        )
+    subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "build_tex2word_helper.py"),
+         "--tex2word-root", root, "--rebuild"],
+        check=True,
+    )
+    return artifact
+
+
+def copy_latex_backend(dest: Path) -> None:
+    """Stage the LaTeX backend and its local adapter modules."""
+    for name in ("latex-serve.py", "tex2word_adapter.py", "tex2word_helper.py"):
+        source = ROOT / "server" / name
+        if source.is_file():
+            shutil.copy2(source, dest / source.name)
+
+
+def copy_tex2word_runtime(dest: Path) -> None:
+    """Stage the prebuilt minimal helper; source trees may use the external fallback."""
+    name = "tex2word-helper.exe" if os.name == "nt" else "tex2word-helper"
+    source = ROOT / "build" / "tex2word-helper" / "dist" / name
+    if not source.is_file():
+        return
+    target = dest / "tex2word-runtime" / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, target)
+
+
 def copy_video_runtime(dest: Path) -> None:
     """Stage the bundled lightweight ffmpeg (bin only, never job data)."""
     src = ROOT / "video-runtime" / "bin"
@@ -283,6 +326,9 @@ def stage(app_id: str, html_name: str, dest: Path, common_assets=()) -> Path:
     copy_shared_lib(dest)
     copy_canvas_framework(dest)
     copy_vendor(dest, app_id)
+    if app_id == "latex":
+        copy_latex_backend(dest)
+        copy_tex2word_runtime(dest)
     return dest
 
 
@@ -318,6 +364,9 @@ def stage_plugin(app_id: str, dest: Path) -> Path:
         copy_table_runtime(dest)
     if app_id == "lambda":
         copy_lambda_runtime(dest)
+    if app_id == "latex":
+        copy_latex_backend(dest)
+        copy_tex2word_runtime(dest)
     (dest / "plugin.json").write_text(
         json.dumps(manifest(item), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -341,7 +390,8 @@ def _stage_shell(dest: Path, common_assets=()) -> None:
     (dest / "vendor").mkdir(parents=True, exist_ok=True)
     shutil.copytree(VENDOR / "fonts", dest / "vendor" / "fonts", dirs_exist_ok=True)
     shutil.copytree(ROOT / "plugin-template", dest / "plugin-template", dirs_exist_ok=True)
-    shutil.copy2(ROOT / "server" / "latex-serve.py", dest / "latex-serve.py")
+    copy_latex_backend(dest)
+    copy_tex2word_runtime(dest)
     backend = ROOT / "server" / "video-serve.py"
     if backend.is_file():
         shutil.copy2(backend, dest / "video-serve.py")

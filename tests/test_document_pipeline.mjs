@@ -323,14 +323,14 @@ test('LaTeX 编译在首个 await 前互斥，服务检测期间也只允许一�
     pendingCompile: null,
     autoTimer: null,
     state: {
-      service: null, engine: 'xelatex', passes: 2, editVersion: 1,
-      lastCompiledTex: '', lastKey: 'old', pages: 1, ms: 1, errors: [], log: '', compileAfter: false,
+      service: null, engine: 'xelatex', passes: 2, output: 'pdf', docxZh: true, editVersion: 1,
+      lastCompiledTex: '', lastKey: 'old', lastOutputs: { pdf: true, docx: false }, pages: 1, ms: 1, errors: [], log: '', compileAfter: false,
     },
     $id: (id) => elements[id] || (elements[id] = element()),
     setBusy: (on) => { events.push(on ? 'busy' : 'idle'); context.compiling = on },
     detectService: () => { events.push('detect'); return detecting },
     cancelPdfRenders() {}, renderToken: 0, clearPdfPages() {}, pdfDoc: null, pdfDocKey: '', pdfLoadTask: null,
-    showCompileProgress() {}, setStatus() {}, toast() {}, syncGutter() {}, showErrors() {},
+    showCompileProgress() {}, setStatus() {}, toast() {}, syncGutter() {}, showErrors() {}, refreshDownloadButton() {},
     performance: { now: () => 0 }, setTimeout, scheduleCompile() {},
     AbortController, clearTimeout,
   })
@@ -343,6 +343,45 @@ test('LaTeX 编译在首个 await 前互斥，服务检测期间也只允许一�
   await Promise.all([first, second])
   assert.equal(events.filter((event) => event === 'detect').length, 1)
   assert.equal(context.compiling, false)
+})
+
+test('LaTeX DOCX-only 编译发送输出参数并进入 DOCX 就绪状态', async () => {
+  const source = read('public/omm-latex.html')
+  const element = () => ({ value: 'source', textContent: '', classList: classList() })
+  const elements = {}
+  const requests = []
+  const events = []
+  const context = vm.createContext({
+    compiling: false,
+    activeCompile: null,
+    compileSeq: 0,
+    pendingCompile: null,
+    autoTimer: null,
+    state: {
+      service: null, engine: 'xelatex', passes: 2, output: 'docx', docxZh: false, editVersion: 1,
+      lastCompiledTex: '', lastKey: '', lastOutputs: { pdf: false, docx: false }, pages: 0, ms: 0, errors: [], log: '', compileAfter: false,
+    },
+    $id: (id) => elements[id] || (elements[id] = element()),
+    setBusy: (on) => { events.push(on ? 'busy' : 'idle'); context.compiling = on },
+    detectService: async () => { context.state.service = { engines: { xelatex: true } }; return true },
+    fetchWithTimeout: async (_url, init) => {
+      requests.push(JSON.parse(init.body))
+      return { ok: true, status: 200, json: async () => ({ ok: true, key: 'docx-key', outputs: { pdf: false, docx: true }, pages: 0, ms: 12, log: 'ok', errors: [] }) }
+    },
+    cancelPdfRenders() {}, renderToken: 0, clearPdfPages() {}, pdfDoc: null, pdfDocKey: '', pdfLoadTask: null,
+    showCompileProgress() {}, setStatus() {}, setStatusRich() {}, toast() {}, syncGutter() {}, showErrors() {},
+    refreshDownloadButton() {}, renderPdf() { events.push('pdf') }, showDocxReady() { events.push('docx') },
+    performance: { now: () => 0 }, setTimeout, scheduleCompile() {},
+    AbortController, clearTimeout,
+  })
+  vm.runInContext(extractFunction(source, 'compile'), context)
+  await vm.runInContext('compile', context)(false)
+  assert.equal(requests[0].format, 'docx')
+  assert.equal(requests[0].docx_zh, false)
+  assert.equal(context.state.lastOutputs.pdf, false)
+  assert.equal(context.state.lastOutputs.docx, true)
+  assert.ok(events.includes('docx'))
+  assert.ok(!events.includes('pdf'))
 })
 
 test('LaTeX PDF 加载任务绑定 key，旧任务不会标记新 key', async () => {
@@ -360,6 +399,7 @@ test('LaTeX PDF 加载任务绑定 key，旧任务不会标记新 key', async ()
     window: { pdfjsLib: { getDocument: ({ url }) => makeTask(url.includes('old') ? 'old' : 'new') } },
     pdfjsLib: { getDocument: ({ url }) => makeTask(url.includes('old') ? 'old' : 'new') },
     pdfDoc: null, pdfDocKey: '', pdfLoadTask: null,
+    hasPdf: () => true,
     pdfUrl: () => '/pdf?key=' + context.state.lastKey,
   })
   vm.runInContext(extractFunction(source, 'ensurePdfDoc'), context)

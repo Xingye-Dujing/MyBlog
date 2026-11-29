@@ -7,7 +7,7 @@
 > 本文所有结论都是从 `omm-latex.html` 的代码里逐行核对出来的，不是推测：
 > - 导入处理器：`<input type="file" id="file-input" accept=".tex,.txt,.latex">`（~1884 行）
 >   + `change` 监听里的 `FileReader.readAsText(f, 'utf-8')`（~4927–4947 行）
-> - 编译请求：`compile()` 向 `/api/compile` POST `{tex, engine, passes, mainfile}`（~3863–3982 行）
+> - 编译请求：`compile()` 向 `/api/compile` POST `{tex, engine, passes, mainfile, format, docx_zh}`；`format` 可为 `pdf`、`docx`、`both`
 > - 持久化：`saveCurrentDocument()` / `restoreCurrentDocument()`（~2161–2202 行）、
 >   `getTemplateStore()` / `normalizeTemplate()`（~2018–2059 行）、
 >   `restorePrefs()` 里的 `LS.get('editor')`（~5035–5073 行）
@@ -87,7 +87,9 @@ change → FileReader.readAsText(f, 'utf-8')     // ~4945
   tex: <编辑器里的全部源码字符串>,
   engine: 'xelatex' | 'pdflatex' | 'lualatex',   // 默认 xelatex
   passes: 1 | 2 | 3,                              // 默认 2
-  mainfile: 'main.tex'                            // 固定写死
+  mainfile: 'main.tex',                           // 固定写死
+  format: 'pdf' | 'docx' | 'both',               // 默认 pdf
+  docx_zh: true                                  // DOCX 中文论文后处理
 }
 ```
 
@@ -101,6 +103,7 @@ change → FileReader.readAsText(f, 'utf-8')     // ~4945
 - **依赖本地服务**：必须先在本机跑 MiKTeX 编译服务（默认 `http://127.0.0.1:8123`，
   菜单“编译 → 服务地址”配置，持久化键 `zentex.api`）。服务没起来时导入照常成功，但编译显示“等待本地服务”。
 - **引擎与中文**：默认 XeLaTeX。内置模板的中文文档类是 `ctexart` / `ctexbeamer`（需 `ctex` 宏包与系统中文字体）。
+- **DOCX**：由 tex2word 转换；桌面版使用内嵌 helper，无需安装 Python。源码模式可在“编译 → 服务地址”设置 tex2word 根目录。
 
 ---
 
@@ -227,6 +230,7 @@ change → FileReader.readAsText(f, 'utf-8')     // ~4945
 |---|---|---|
 | 导出 .tex 源码 `export`（~2868） | `Blob([state.tex], 'text/x-tex;charset=utf-8')` | `main.tex`（纯文本） |
 | 下载 PDF `download` | 取最近一次编译结果 URL | `main.pdf` |
+| 下载 DOCX `download-docx` | 取最近一次转换结果 URL | `main.docx` |
 | 导出 PNG `export-png` / `export-png1` | 按 `zentex.pngDpi` 渲染整页/当前页 | `page-<i>.png` |
 | 复制源码到剪贴板 `copy` | `copyText(state.tex)` | 剪贴板文本 |
 
@@ -344,6 +348,8 @@ change → FileReader.readAsText(f, 'utf-8')     // ~4945
 |---|---|---|
 | `zentex.engine` | 编译引擎 | `xelatex`/`pdflatex`/`lualatex`，默认 `xelatex` |
 | `zentex.passes` | 编译遍数 | `1`/`2`/`3`，默认 `2` |
+| `zentex.output` | 输出格式 | `pdf`/`docx`/`both`，默认 `pdf` |
+| `zentex.docxZh` | DOCX 中文后处理 | `'1'`/`'0'`，默认 `'1'` |
 | `zentex.auto` | 改动后自动编译 | `'1'`/`'0'`，默认 `'1'` |
 | `zentex.autoLoad` | 载入/导入后立即编译 | `'1'`/`'0'`，默认 `'1'` |
 | `zentex.autoDelay` | 防抖延时 ms | `300/600/900/1500/2500`，默认 `900` |
@@ -372,7 +378,7 @@ change → FileReader.readAsText(f, 'utf-8')     // ~4945
 7. 第 6 节的 JSON 形态仅在你想理解 localStorage 内部状态或调试时才参考；
    它们由程序自己写、自己在同浏览器读，**不接受文件恢复**。
 
-满足 1–5 条，导入这一步一定成功（导入只读文本不校验），能否出 PDF 取决于 LaTeX 本身与本地服务。
+满足 1–5 条，导入这一步一定成功（导入只读文本不校验），能否生成 PDF / DOCX 取决于 LaTeX、tex2word 与本地服务。
 
 ---
 
@@ -385,6 +391,8 @@ change → FileReader.readAsText(f, 'utf-8')     // ~4945
 | 导入含中文但非 UTF-8 | 读入乱码（`readAsText(...,'utf-8')` 假设 UTF-8） |
 | `\input`/外部 `.bib`/本机图片 | 导入成功，但编译报 “file not found”（应用不上传附件） |
 | 本地服务未启动 | 导入/编辑照常，仅编译显示“等待本地服务” |
+| 选择 DOCX | 使用 tex2word 生成可编辑 Word；桌面版无需安装 Python |
+| 选择 PDF + DOCX | 共用一次任务生成两种产物；一种失败时保留另一种并显示部分成功 |
 | 刷新页面 | 自动恢复上次编辑（读 `zentex.document`），无需任何文件 |
 | 换浏览器/设备 | 用“导出 .tex”再“导入 .tex”迁移；模板需在本机重新建立 |
 | 想要“导入模板文件” | 不支持；只能在“模板 → 新建/编辑”里粘贴 LaTeX 内容另存 |

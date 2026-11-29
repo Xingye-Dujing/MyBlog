@@ -173,6 +173,8 @@ def build(app_id: str) -> bool:
     )
 
     # Staging: source page already points at vendor/, bundle its subset.
+    if backend == "latex":
+        offline.ensure_tex2word_helper()
     stage = offline.stage(
         app_id,
         html,
@@ -181,8 +183,6 @@ def build(app_id: str) -> bool:
     )
     if backend == "mdforge":
         shutil.copytree(ROOT / "mdforge-examples", stage / "mdforge-examples", dirs_exist_ok=True)
-    elif backend == "latex":
-        shutil.copy2(ROOT / "server" / "latex-serve.py", stage / "latex-serve.py")
 
     args = [
         sys.executable, "-m", "PyInstaller",
@@ -295,6 +295,7 @@ def build_hub() -> bool:
         encoding="utf-8",
     )
 
+    offline.ensure_tex2word_helper()
     stage = offline.stage_hub(
         BUILD / "stage" / HUB_TARGET,
         common_assets=COMMON_ASSETS,

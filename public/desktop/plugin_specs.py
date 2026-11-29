@@ -12,7 +12,7 @@ import re
 from typing import Any, Dict, List
 
 PLUGIN_API = 1
-VERSION = "1.0.83"
+VERSION = "1.0.84"
 
 
 def version_key(value: Any) -> tuple:
@@ -143,7 +143,7 @@ BUILTIN_PLUGINS: List[Dict[str, Any]] = [
         "id": "latex",
         "name": "LaTeX 编译工作台",
         "glyph": "T",
-        "description": "TeX 编写与实时编译",
+        "description": "TeX 编写与 PDF / DOCX 生成",
         "entry": "omm-latex.html",
         "port": 8123,
         "runtime": "latex",

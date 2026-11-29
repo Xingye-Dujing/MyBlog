@@ -10,9 +10,10 @@ ZENTEX 本地 LaTeX 编译服务
     python latex-serve.py 9000
 
 接口:
-    GET  /api/env                 引擎可用性、MiKTeX 版本
-    POST /api/compile             {tex, engine, passes, mainfile} -> {ok, key, log, errors, ms}
+    GET  /api/env                 引擎与 tex2word 可用性、MiKTeX 版本
+    POST /api/compile             {tex, engine, passes, mainfile, format, docx_zh}
     GET  /pdf?key=<key>           取编译产物 PDF
+    GET  /docx?key=<key>          取转换产物 DOCX
 """
 
 import os
@@ -29,6 +30,20 @@ import tempfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, urlsplit, parse_qs
 
+_SERVER_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SERVER_DIR not in sys.path:
+    sys.path.insert(0, _SERVER_DIR)
+
+from tex2word_adapter import (
+    convert_command,
+    process_environment,
+    read_report,
+    resolve_runtime,
+    runtime_info,
+    validate_command,
+    validate_external_root,
+)
+
 try:  # Desktop shell only; absent on the public website.
     import omm_shared  # type: ignore
     import omm_share  # type: ignore
@@ -41,8 +56,25 @@ if not os.environ.get("OMM_PLUGIN_ROOT"):
     _SOURCE_ROOT = os.path.dirname(os.path.abspath(__file__))
     if os.path.isfile(os.path.join(os.path.dirname(_SOURCE_ROOT), "omm-latex.html")):
         ROOT = os.path.dirname(_SOURCE_ROOT)
-# 编译在系统临时目录里进行，不污染项目目录
-BUILD_DIR = os.path.join(tempfile.gettempdir(), "zentex-build")
+# 编译工作目录可通过环境变量覆盖。源码树位于 D/E/F 盘时默认放在项目 build 下，
+# 避免把源码、DOCX 与 PyInstaller helper 的临时解包目录写到 C 盘。
+def _default_build_dir():
+    configured = os.environ.get("OMM_LATEX_BUILD_DIR")
+    if configured:
+        return os.path.normpath(configured)
+    shared = os.environ.get("OMM_SHARED_DIR") or os.environ.get("OMM_DATA_DIR")
+    if shared:
+        return os.path.join(shared, "latex-build")
+    exe_drive = os.path.splitdrive(sys.executable)[0].upper()
+    if exe_drive in ("D:", "E:", "F:"):
+        return os.path.join(os.path.dirname(sys.executable), "OMM-LaTeX", "work")
+    drive = os.path.splitdrive(ROOT)[0].upper()
+    if drive in ("D:", "E:", "F:"):
+        return os.path.join(ROOT, "build", "latex-build")
+    return os.path.join(tempfile.gettempdir(), "zentex-build")
+
+
+BUILD_DIR = _default_build_dir()
 
 _ENGINE_EXT = ".exe" if os.name == "nt" else ""
 ENGINE_FILES = {
@@ -124,6 +156,10 @@ def miktex_bin():
         if found:
             return os.path.dirname(found)
     return ""
+
+
+def tex2word_runtime():
+    return resolve_runtime(load_config().get("tex2word_root", ""), ROOT)
 
 
 # 编译超时（秒）。首次编译时 MiKTeX 可能要联网装宏包，给足时间。
@@ -319,7 +355,9 @@ def prune_builds():
         rec = _builds.pop(k, None)
         if not rec:
             continue
-        d = os.path.dirname(rec["pdf"])
+        d = rec.get("dir") or os.path.dirname(rec.get("pdf") or rec.get("docx") or "")
+        if not d:
+            continue
         try:
             inside = os.path.commonpath([os.path.abspath(d), os.path.abspath(BUILD_DIR)]) == os.path.abspath(BUILD_DIR)
         except ValueError:
@@ -438,27 +476,14 @@ def is_compile_active():
         return bool(_active_job)
 
 
-def run_pass(exe, work, mainfile, timeout=COMPILE_TIMEOUT, job_id=None, cancel_event=None):
-    args = [
-        exe,
-        "-interaction=nonstopmode",
-        "-file-line-error",
-        # 禁止 \write18 执行 shell 命令：与 mdforge/compiler.py 保持一致。
-        # 即使本机 MiKTeX 开启了 shell escape，也可避免恶意 .tex 触发命令执行。
-        "-no-shell-escape",
-        mainfile,
-    ]
-    env = dict(os.environ)
-    bin_dir = miktex_bin()
-    if bin_dir:
-        env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
-    env["MIKTEX_AUTOINSTALL"] = "1"     # 缺宏包时自动安装
-    env["max_print_line"] = "1000"
+def run_command(args, work, timeout=COMPILE_TIMEOUT, job_id=None, cancel_event=None, env=None):
+    """Run one compiler/converter process under the shared cancellation registry."""
+    env = dict(env or os.environ)
     t0 = time.time()
     proc = None
     try:
         if cancel_event is not None and cancel_event.is_set():
-            return 130, "! 编译已中止\n", time.time() - t0, True
+            return 130, "! 任务已中止\n", time.time() - t0, True
 
         proc = subprocess.Popen(
             args,
@@ -478,28 +503,200 @@ def run_pass(exe, work, mainfile, timeout=COMPILE_TIMEOUT, job_id=None, cancel_e
             stdout, stderr = proc.communicate(timeout=10)
             out = (stdout or b"").decode("utf-8", "replace")
             err = (stderr or b"").decode("utf-8", "replace")
-            return 124, out + ("\n" + err if err.strip() else "") + "\n! 编译超时（%d 秒）\n" % timeout, time.time() - t0, False
+            return 124, out + ("\n" + err if err.strip() else "") + "\n! 任务超时（%d 秒）\n" % timeout, time.time() - t0, False
 
         out = (stdout or b"").decode("utf-8", "replace")
         err = (stderr or b"").decode("utf-8", "replace")
         cancelled = bool(cancel_event is not None and cancel_event.is_set())
         if cancelled:
-            return 130, out + ("\n" + err if err.strip() else "") + "\n! 编译已中止\n", time.time() - t0, True
+            return 130, out + ("\n" + err if err.strip() else "") + "\n! 任务已中止\n", time.time() - t0, True
         return proc.returncode, out + ("\n" + err if err.strip() else ""), time.time() - t0, False
     except Exception as e:
         if cancel_event is not None and cancel_event.is_set():
-            return 130, "! 编译已中止\n", time.time() - t0, True
-        return 125, "! 无法启动编译器：%r\n" % (e,), time.time() - t0, False
+            return 130, "! 任务已中止\n", time.time() - t0, True
+        return 125, "! 无法启动任务：%r\n" % (e,), time.time() - t0, False
     finally:
         _clear_active_process(job_id, proc)
 
 
-def compile_tex(tex, engine="xelatex", passes=2, mainfile="main.tex"):
+def run_pass(exe, work, mainfile, timeout=COMPILE_TIMEOUT, job_id=None, cancel_event=None):
+    args = [
+        exe,
+        "-interaction=nonstopmode",
+        "-file-line-error",
+        # 禁止 \write18 执行 shell 命令：与 mdforge/compiler.py 保持一致。
+        # 即使本机 MiKTeX 开启了 shell escape，也可避免恶意 .tex 触发命令执行。
+        "-no-shell-escape",
+        mainfile,
+    ]
+    env = dict(os.environ)
+    bin_dir = miktex_bin()
+    if bin_dir:
+        env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
+    env["MIKTEX_AUTOINSTALL"] = "1"     # 缺宏包时自动安装
+    env["max_print_line"] = "1000"
+    return run_command(args, work, timeout, job_id, cancel_event, env)
+
+
+def _cancelled_result(logs, started, message="任务已中止"):
+    return {
+        "ok": False,
+        "cancelled": True,
+        "status": "cancelled",
+        "ms": int((time.time() - started) * 1000),
+        "log": "\n".join(logs)[-60000:],
+        "errors": [],
+        "error": message,
+    }
+
+
+def _pdf_stage(tex, engine, passes, mainfile, work, key, cancel_event):
     exe = engine_path(engine)
     if not exe:
-        return {"ok": False, "error": "找不到 %s，请确认 MiKTeX 安装路径" % engine}
+        return {"ok": False, "error": "找不到 %s，请确认 MiKTeX 安装路径" % engine, "log": "", "errors": []}
 
-    # 外部传入的编译参数做边界校验，避免异常值导致 500 或路径越界。
+    pdf_name = os.path.splitext(mainfile)[0] + ".pdf"
+    log_name = os.path.splitext(mainfile)[0] + ".log"
+    logs = []
+    codes = []
+    started = time.time()
+    for i in range(passes):
+        if cancel_event.is_set():
+            return _cancelled_result(logs, started, "PDF 编译已中止")
+        code, out, _, cancelled = run_pass(
+            exe, work, mainfile, job_id=key, cancel_event=cancel_event
+        )
+        codes.append(code)
+        logs.append("===== 第 %d 遍 (%s) =====\n%s" % (i + 1, engine, out))
+        if cancelled or cancel_event.is_set():
+            return _cancelled_result(logs, started, "PDF 编译已中止")
+
+    if cancel_event.is_set():
+        return _cancelled_result(logs, started, "PDF 编译已中止")
+    logtxt = "\n".join(logs)
+    mainlog = os.path.join(work, log_name)
+    if os.path.isfile(mainlog):
+        try:
+            with open(mainlog, "r", encoding="utf-8", errors="replace") as f:
+                ml = f.read()
+            if len(ml.strip()) > len(logtxt.strip()):
+                logtxt = ml
+        except Exception:
+            pass
+
+    pdf_src = os.path.join(work, pdf_name)
+    if not os.path.isfile(pdf_src):
+        errs = extract_errors(logtxt, mainfile, tex)
+        if not errs:
+            errs = [{
+                "file": mainfile,
+                "line": 0,
+                "msg": "编译器没有生成 %s；请查看完整日志。" % pdf_name,
+                "level": "error",
+            }]
+        return {
+            "ok": False,
+            "error": "编译未产出 PDF（退出码：%s）" % (codes[-1] if codes else "未知"),
+            "log": logtxt[-60000:],
+            "errors": errs,
+            "exitCode": codes[-1] if codes else None,
+        }
+
+    with open(pdf_src, "rb") as f:
+        head = f.read(5)
+    if not head.startswith(b"%PDF"):
+        return {
+            "ok": False,
+            "error": "输出不是有效的 PDF",
+            "log": logtxt[-60000:],
+            "errors": extract_errors(logtxt, mainfile, tex),
+            "exitCode": codes[-1] if codes else None,
+        }
+
+    pages = 0
+    m = re.search(r"Output written on [^\n]*?\((\d+) pages?", logtxt)
+    if m:
+        pages = int(m.group(1))
+    return {
+        "ok": True,
+        "pdf": pdf_src,
+        "size": os.path.getsize(pdf_src),
+        "pages": pages,
+        "log": logtxt[-60000:],
+        "errors": extract_errors(logtxt, mainfile, tex),
+        "exitCode": codes[-1] if codes else None,
+    }
+
+
+def _docx_stage(mainfile, work, key, cancel_event, zh=True):
+    runtime, runtime_error = tex2word_runtime()
+    if not runtime:
+        return {"ok": False, "error": runtime_error, "log": "", "errors": []}
+
+    input_path = os.path.join(work, mainfile)
+    output_path = os.path.join(work, os.path.splitext(mainfile)[0] + ".docx")
+    report_path = os.path.join(work, "tex2word-report.json")
+    logs = []
+    started = time.time()
+    command = convert_command(runtime, input_path, output_path, report_path, zh, True)
+    env = process_environment(runtime, work, miktex_bin())
+    code, out, _, cancelled = run_command(
+        command, work, COMPILE_TIMEOUT, key, cancel_event, env
+    )
+    logs.append("===== tex2word (%s) =====\n%s" % (runtime.kind, out))
+    if cancelled or cancel_event.is_set():
+        return _cancelled_result(logs, started, "DOCX 转换已中止")
+    if code != 0 or not os.path.isfile(output_path):
+        detail = out.strip() or "tex2word 未生成 DOCX（退出码：%s）" % code
+        return {
+            "ok": False,
+            "error": "DOCX 转换失败：%s" % detail,
+            "log": "\n".join(logs)[-60000:],
+            "errors": [{"file": mainfile, "line": 0, "msg": detail, "level": "error", "stage": "docx"}],
+        }
+
+    validation_log = []
+    vcode, vout, _, vcancelled = run_command(
+        validate_command(runtime, output_path), work, 60, key, cancel_event, env
+    )
+    validation_log.append("===== tex2word validate =====\n%s" % vout)
+    logs.extend(validation_log)
+    if vcancelled or cancel_event.is_set():
+        return _cancelled_result(logs, started, "DOCX 校验已中止")
+    if vcode != 0:
+        detail = vout.strip() or "DOCX OOXML 校验失败"
+        return {
+            "ok": False,
+            "error": "DOCX 校验失败：%s" % detail,
+            "log": "\n".join(logs)[-60000:],
+            "errors": [{"file": mainfile, "line": 0, "msg": detail, "level": "error", "stage": "docx"}],
+        }
+
+    errors = []
+    for entry in read_report(report_path):
+        severity = str(entry.get("severity") or "warning")
+        if severity not in ("warning", "error"):
+            continue
+        errors.append({
+            "file": mainfile,
+            "line": 0,
+            "msg": "[%s] %s" % (entry.get("construct") or "tex2word", entry.get("message") or ""),
+            "level": severity,
+            "stage": "docx",
+        })
+    return {
+        "ok": True,
+        "docx": output_path,
+        "size": os.path.getsize(output_path),
+        "log": "\n".join(logs)[-60000:],
+        "errors": errors,
+    }
+
+
+def compile_document(tex, engine="xelatex", passes=2, mainfile="main.tex", format="pdf", docx_zh=True):
+    format = str(format or "pdf").lower()
+    if format not in ("pdf", "docx", "both"):
+        format = "pdf"
     try:
         n_passes = max(1, min(4, int(passes or 1)))
     except (TypeError, ValueError):
@@ -507,10 +704,6 @@ def compile_tex(tex, engine="xelatex", passes=2, mainfile="main.tex"):
     mainfile = os.path.basename(str(mainfile or "main.tex"))
     if not mainfile.lower().endswith(".tex"):
         mainfile = "main.tex"
-    # TeX 按主文件名产出 PDF；写死 main.pdf 会让任何自定义 mainfile 在编译成功后
-    # 被误报为“未产出 PDF”。
-    pdf_name = os.path.splitext(mainfile)[0] + ".pdf"
-    log_name = os.path.splitext(mainfile)[0] + ".log"
 
     os.makedirs(BUILD_DIR, exist_ok=True)
     key = uuid.uuid4().hex[:12]
@@ -518,147 +711,103 @@ def compile_tex(tex, engine="xelatex", passes=2, mainfile="main.tex"):
     os.makedirs(work, exist_ok=True)
     cancel_event = threading.Event()
     _register_compile_job(key, cancel_event)
+    logs = []
+    errors = []
+    started = time.time()
 
     try:
         with open(os.path.join(work, mainfile), "w", encoding="utf-8") as f:
-            f.write(tex)
+            f.write(str(tex or ""))
 
-        logs = []
-        codes = []
-        t0 = time.time()
-        n = n_passes
-        for i in range(n):
-            if cancel_event.is_set():
-                elapsed = int((time.time() - t0) * 1000)
-                log_line("CANCEL %s before-pass=%d" % (key, i + 1))
-                return {
-                    "ok": False,
-                    "cancelled": True,
-                    "ms": elapsed,
-                    "log": "\n".join(logs)[-60000:],
-                    "errors": [],
-                    "error": "编译已中止",
-                }
-            code, out, _, cancelled = run_pass(
-                exe, work, mainfile, job_id=key, cancel_event=cancel_event
-            )
-            codes.append(code)
-            logs.append("===== 第 %d 遍 (%s) =====\n%s" % (i + 1, engine, out))
-            if cancelled or cancel_event.is_set():
-                elapsed = int((time.time() - t0) * 1000)
-                log_line("CANCEL %s pass=%d" % (key, i + 1))
-                return {
-                    "ok": False,
-                    "cancelled": True,
-                    "ms": elapsed,
-                    "log": "\n".join(logs)[-60000:],
-                    "errors": [],
-                    "error": "编译已中止",
-                }
-            # 已经产出 PDF 且没有致命的 format 问题，就不必再跑
-            if not os.path.isfile(os.path.join(work, pdf_name)) and i == 0:
-                # 第一遍没出 PDF 也允许再试一遍（有些宏包需要两遍）
-                pass
-        elapsed = int((time.time() - t0) * 1000)
+        want_pdf = format in ("pdf", "both")
+        want_docx = format in ("docx", "both")
+        pdf_result = None
+        docx_result = None
+        if want_pdf:
+            pdf_result = _pdf_stage(tex, engine, n_passes, mainfile, work, key, cancel_event)
+            logs.append(pdf_result.get("log") or "")
+            errors.extend(pdf_result.get("errors") or [])
+            if pdf_result.get("cancelled"):
+                return _cancelled_result(logs, started, "PDF 编译已中止")
+        if want_docx:
+            docx_result = _docx_stage(mainfile, work, key, cancel_event, bool(docx_zh))
+            logs.append(docx_result.get("log") or "")
+            errors.extend(docx_result.get("errors") or [])
+            if docx_result.get("cancelled"):
+                return _cancelled_result(logs, started, "DOCX 转换已中止")
 
-        pdf_src = os.path.join(work, pdf_name)
-        logtxt = "\n".join(logs)
-
-        # 若编译日志更完整，附上
-        mainlog = os.path.join(work, log_name)
-        if os.path.isfile(mainlog):
-            try:
-                with open(mainlog, "r", encoding="utf-8", errors="replace") as f:
-                    ml = f.read()
-                if len(ml.strip()) > len(logtxt.strip()):
-                    logtxt = ml
-            except Exception:
-                pass
-
-        if cancel_event.is_set():
-            log_line("CANCEL %s after-passes" % key)
+        pdf_ok = bool(pdf_result and pdf_result.get("ok"))
+        docx_ok = bool(docx_result and docx_result.get("ok"))
+        outputs = {"pdf": pdf_ok, "docx": docx_ok}
+        if not pdf_ok and not docx_ok:
+            details = []
+            if want_pdf:
+                details.append(pdf_result.get("error") or "PDF 编译失败")
+            if want_docx:
+                details.append(docx_result.get("error") or "DOCX 转换失败")
+            error = "；".join(details)
+            log_line("FAIL %s format=%s %s" % (key, format, error))
             return {
                 "ok": False,
-                "cancelled": True,
-                "ms": elapsed,
-                "log": logtxt[-60000:],
-                "errors": [],
-                "error": "编译已中止",
+                "partial": False,
+                "status": "error",
+                "ms": int((time.time() - started) * 1000),
+                "log": "\n".join(logs)[-60000:],
+                "errors": errors,
+                "error": error,
+                "outputs": outputs,
             }
 
-        if not os.path.isfile(pdf_src):
-            errs = extract_errors(logtxt, mainfile, tex)
-            if not errs:
-                errs = [{
-                    "file": mainfile,
-                    "line": 0,
-                    "msg": "编译器没有生成 %s；请查看完整日志。" % pdf_name,
-                    "level": "error",
-                }]
-            log_line("FAIL %s no-pdf codes=%s" % (key, codes))
-            return {
-                "ok": False,
-                "ms": elapsed,
-                "log": logtxt[-60000:],
-                "errors": errs,
-                "error": "编译未产出 PDF（退出码：%s）" % (codes[-1] if codes else "未知"),
-                "engine": engine,
-                "miktex": miktex_version(),
-                "exitCode": codes[-1] if codes else None,
-            }
-
-        with open(pdf_src, "rb") as f:
-            head = f.read(5)
-        if not head.startswith(b"%PDF"):
-            return {
-                "ok": False,
-                "ms": elapsed,
-                "log": logtxt[-60000:],
-                "errors": extract_errors(logtxt, mainfile, tex),
-                "error": "输出不是有效的 PDF",
-                "engine": engine,
-                "miktex": miktex_version(),
-                "exitCode": codes[-1] if codes else None,
-            }
-
-        size = os.path.getsize(pdf_src)
-        pages = 0
-        m = re.search(r"Output written on [^\n]*?\((\d+) pages?", logtxt)
-        if m:
-            pages = int(m.group(1))
-
-        _builds[key] = {"pdf": pdf_src, "ts": time.time(), "tex": tex, "dir": work}
+        pdf_path = pdf_result.get("pdf") if pdf_ok else None
+        docx_path = docx_result.get("docx") if docx_ok else None
+        _builds[key] = {
+            "pdf": pdf_path,
+            "docx": docx_path,
+            "ts": time.time(),
+            "tex": tex,
+            "dir": work,
+        }
         prune_builds()
-        log_line("OK   %s %s passes=%d %dms %dB %sp" % (key, engine, n, elapsed, size, pages))
+        all_ok = (not want_pdf or pdf_ok) and (not want_docx or docx_ok)
+        elapsed = int((time.time() - started) * 1000)
+        pages = int((pdf_result or {}).get("pages") or 0)
+        size = int((pdf_result or {}).get("size") or (docx_result or {}).get("size") or 0)
+        log_line("OK   %s format=%s pdf=%s docx=%s %dms" % (key, format, pdf_ok, docx_ok, elapsed))
         return {
-            "ok": True,
+            "ok": all_ok,
+            "partial": not all_ok,
+            "status": "success" if all_ok else "partial",
             "key": key,
+            "outputs": outputs,
             "ms": elapsed,
             "size": size,
             "pages": pages,
-            "log": logtxt[-60000:],
-            "errors": extract_errors(logtxt, mainfile, tex),
+            "log": "\n".join(logs)[-60000:],
+            "errors": errors,
+            "error": "" if all_ok else "；".join(
+                [item for item in [
+                    None if pdf_ok or not want_pdf else (pdf_result or {}).get("error"),
+                    None if docx_ok or not want_docx else (docx_result or {}).get("error"),
+                ] if item]
+            ),
+            "engine": engine,
+            "miktex": miktex_version(),
         }
     except Exception as e:
-        elapsed = int((time.time() - t0) * 1000) if 't0' in locals() else 0
-        # 异常也要把日志/错误结构完整返回给前端，避免前端只能显示“0 个错误”。
+        elapsed = int((time.time() - started) * 1000)
         detail = "编译异常：%s" % (e,)
         log_line("FAIL %s %r" % (key, e))
         return {
             "ok": False,
+            "partial": False,
+            "status": "error",
             "ms": elapsed,
-            "log": "\n".join(logs)[-60000:] if 'logs' in locals() else '',
-            "errors": [{
-                "file": mainfile,
-                "line": 0,
-                "msg": detail,
-                "level": "error",
-            }],
+            "log": "\n".join(logs)[-60000:],
+            "errors": [{"file": mainfile, "line": 0, "msg": detail, "level": "error"}],
             "error": detail,
+            "outputs": {"pdf": False, "docx": False},
         }
     finally:
-        # 没有成功登记（取消 / 未产出 PDF / 异常）的构建目录一律清理，
-        # 否则失败的编译会持续堆积在 BUILD_DIR 里。
         if key not in _builds:
             shutil.rmtree(work, ignore_errors=True)
         _clear_compile_job(key)
@@ -817,21 +966,26 @@ class Handler(SimpleHTTPRequestHandler):
             eng = {}
             for k in ENGINE_FILES:
                 eng[k] = bool(engine_path(k))
+            runtime, runtime_error = tex2word_runtime()
             return self.send_json(
                 {
                     "ok": True,
                     "engines": eng,
                     "miktex": miktex_version(),
                     "bin": miktex_bin(),
+                    "tex2word": runtime_info(runtime, runtime_error),
                 }
             )
         if p == "/api/config":
+            runtime, runtime_error = tex2word_runtime()
             return self.send_json(
                 {
                     "ok": True,
                     "miktex_bin": miktex_bin(),
                     "configured": load_config().get("miktex_bin") or "",
                     "defaults": DEFAULT_MIKTEX_BINS,
+                    "tex2word_root": load_config().get("tex2word_root") or "",
+                    "tex2word": runtime_info(runtime, runtime_error),
                 }
             )
         if p == "/api/status":
@@ -839,10 +993,11 @@ class Handler(SimpleHTTPRequestHandler):
         if p == "/pdf":
             key = (parse_qs(u.query).get("key") or [""])[0]
             rec = _builds.get(key)
-            if not rec or not os.path.isfile(rec["pdf"]):
+            path = rec.get("pdf") if rec else None
+            if not path or not os.path.isfile(path):
                 return self.send_bytes(b"not found", "text/plain", 404)
             try:
-                with open(rec["pdf"], "rb") as f:
+                with open(path, "rb") as f:
                     data = f.read()
             except Exception:
                 return self.send_bytes(b"read error", "text/plain", 500)
@@ -851,6 +1006,23 @@ class Handler(SimpleHTTPRequestHandler):
                 "application/pdf",
                 200,
                 {"Content-Disposition": 'inline; filename="zentex-%s.pdf"' % key},
+            )
+        if p == "/docx":
+            key = (parse_qs(u.query).get("key") or [""])[0]
+            rec = _builds.get(key)
+            path = rec.get("docx") if rec else None
+            if not path or not os.path.isfile(path):
+                return self.send_bytes(b"not found", "text/plain", 404)
+            try:
+                with open(path, "rb") as f:
+                    data = f.read()
+            except Exception:
+                return self.send_bytes(b"read error", "text/plain", 500)
+            return self.send_bytes(
+                data,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                200,
+                {"Content-Disposition": 'attachment; filename="zentex-%s.docx"' % key},
             )
         if p == "/api/log":
             lp = os.path.join(ROOT, "latex-serve.log")
@@ -905,6 +1077,31 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "JSON 解析失败：%r" % (e,)}, 400)
             if not isinstance(payload, dict):
                 return self.send_json({"ok": False, "error": "请求格式无效"}, 400)
+            if "tex2word_root" in payload:
+                raw = str(payload.get("tex2word_root") or "").strip().strip('"')
+                if not raw:
+                    save_config(tex2word_root="")
+                    runtime, runtime_error = tex2word_runtime()
+                    return self.send_json({
+                        "ok": True,
+                        "tex2word_root": "",
+                        "tex2word": runtime_info(runtime, runtime_error),
+                        "reset": True,
+                    })
+                candidate = os.path.normpath(raw)
+                if not validate_external_root(candidate):
+                    return self.send_json({
+                        "ok": False,
+                        "error": "该目录不是有效的 tex2word 根目录（需要 .venv、upstream/tex2word/src、tools/zh_docx.py）",
+                    }, 400)
+                save_config(tex2word_root=candidate)
+                runtime, runtime_error = tex2word_runtime()
+                return self.send_json({
+                    "ok": True,
+                    "tex2word_root": candidate,
+                    "tex2word": runtime_info(runtime, runtime_error),
+                })
+
             raw = str(payload.get("miktex_bin") or "").strip().strip('"')
             if not raw:
                 save_config(miktex_bin="")
@@ -965,12 +1162,16 @@ class Handler(SimpleHTTPRequestHandler):
             engine = payload.get("engine") or "xelatex"
             passes = payload.get("passes") or 2
             mainfile = payload.get("mainfile") or "main.tex"
+            output_format = str(payload.get("format") or "pdf").lower()
+            if output_format not in ("pdf", "docx", "both"):
+                output_format = "pdf"
+            docx_zh = payload.get("docx_zh") is not False
             if engine not in ENGINE_FILES:
                 engine = "xelatex"
-            if not tex.strip():
+            if not str(tex).strip():
                 return self.send_json({"ok": False, "error": "源码为空"}, 400)
 
-            res = compile_tex(tex, engine, passes, mainfile)
+            res = compile_document(tex, engine, passes, mainfile, output_format, docx_zh)
             return self.send_json(res)
         finally:
             _compile_lock.release()
@@ -983,6 +1184,8 @@ def main(port=None):
     print("ZENTEX 本地编译服务  http://127.0.0.1:%d/" % port)
     print("  MiKTeX: %s" % (miktex_bin() or "未检测到（可在页面设置里指定）"))
     print("  可用引擎: %s" % (", ".join(avail) if avail else "无（请检查 MiKTeX 路径）"))
+    runtime, runtime_error = tex2word_runtime()
+    print("  tex2word: %s" % (runtime.root if runtime else "不可用（%s）" % runtime_error))
     print("  本地打开: http://127.0.0.1:%d/omm-latex.html" % port)
     print("  云端页面: 在“编译 → 服务地址”填 http://127.0.0.1:%d" % port)
     print("  （仅允许白名单来源跨域调用；可用 OMM_LATEX_ALLOWED_ORIGINS 追加域名）")

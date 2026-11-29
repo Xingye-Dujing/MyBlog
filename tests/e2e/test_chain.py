@@ -256,6 +256,8 @@ class ChainTest(BrowserCase, unittest.TestCase):
 
     def test_latex_boot_binds_controls_after_modal_migration(self):
         self.open("omm-latex.html")
+        trigger = self.page.locator("#sel-output").locator("xpath=..").locator(".zenui-select-trigger")
+        self.assertEqual(trigger.get_attribute("title"), "编译输出格式")
         self.page.click("#btn-log")
         self.page.wait_for_selector(".zenui-modal:not([hidden])")
         self.assert_no_script_errors()
