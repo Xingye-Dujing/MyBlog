@@ -71,8 +71,19 @@
     while (node.firstChild) node.removeChild(node.firstChild)
   }
 
+  var LEGACY_APP_IDS = {
+    'refmgr-1': 'refmgr', 'refmgr-2': 'refmgr',
+    'refmgr①': 'refmgr', 'refmgr②': 'refmgr',
+  }
+
   function appId(value) {
-    return String(value || '').replace(/^omm-/, '').trim()
+    var id = String(value || '').replace(/^omm-/, '').trim()
+    return LEGACY_APP_IDS[id] || id
+  }
+
+  function displayAppName(id, fallback) {
+    if (appId(id) === 'refmgr') return '文献工作台'
+    return fallback || appName(id)
   }
 
   function channelById(id) {
@@ -111,12 +122,14 @@
   function availableTargets(space, ownApp) {
     var found = Object.create(null)
     ;((space && space.channels) || []).forEach(function (channel) {
-      var own = (channel.apps || []).find(function (item) { return item.app === ownApp })
+      var self = appId(ownApp)
+      var own = (channel.apps || []).find(function (item) { return appId(item.app) === self })
       if (!own || !own.publish) return
       ;(channel.apps || []).forEach(function (item) {
-        if (!item.consume || item.app === ownApp) return
-        if (!found[item.app]) found[item.app] = { id: item.app, name: item.name || item.app, channels: [] }
-        if (found[item.app].channels.indexOf(channel.id) < 0) found[item.app].channels.push(channel.id)
+        var id = appId(item.app)
+        if (!item.consume || id === self) return
+        if (!found[id]) found[id] = { id: id, name: displayAppName(id, item.name), channels: [] }
+        if (found[id].channels.indexOf(channel.id) < 0) found[id].channels.push(channel.id)
       })
     })
     return Object.keys(found).sort().map(function (id) { return found[id] })
@@ -189,6 +202,11 @@
     render()
     return loadSpace().then(function (data) {
       state.loading = false
+      var ids = Object.create(null)
+      ;((data && data.items) || []).forEach(function (item) { ids[item.id] = true })
+      Object.keys(state.selected).forEach(function (id) {
+        if (!ids[id]) delete state.selected[id]
+      })
       render()
       return data
     }).catch(function (err) {
@@ -304,6 +322,7 @@
     confirmed.then(function (ok) {
       if (!ok) return
       apiPost('/delete', { id: item.id }).then(function () {
+        delete state.selected[item.id]
         state.toast('已从共享空间移除')
         refresh()
       }).catch(function (err) {
@@ -615,10 +634,15 @@
           render()
         } else if (cardAct.dataset.cardAct === 'view') {
           state.toast(card.content.slice(0, 80))
-        } else if (cardAct.dataset.cardAct === 'send') {
-          window.ZenLink.publish(card, '')
-          state.toast('已存入本地卡片库')
-          render()
+        } else if (cardAct.dataset.cardAct === 'receive') {
+          var focused = window.__ommFocusedApp && window.__ommFocusedApp.app
+          if (!focused) {
+            state.toast('当前没有聚焦的应用，无法接收', 'error')
+            return
+          }
+          Promise.resolve(window.ZenLink.publish(card, focused)).then(function (published) {
+            if (published) render()
+          })
         }
         return
       }
@@ -769,7 +793,7 @@
             var text = ZenUtil.esc(String(card.content || '').slice(0, 50))
             return '<div class="osh-card-row"><span>' + text + '</span>' +
               '<button type="button" data-card-act="view" data-card-id="' + ZenUtil.esc(card.id) + '">查看</button>' +
-              '<button type="button" data-card-act="send" data-card-id="' + ZenUtil.esc(card.id) + '">存入</button>' +
+              '<button type="button" data-card-act="receive" data-card-id="' + ZenUtil.esc(card.id) + '">在当前产品接收</button>' +
               '<button type="button" class="danger" data-card-act="delete" data-card-id="' + ZenUtil.esc(card.id) + '">删除</button></div>'
           }).join('')
         : '<p class="osh-card-empty">还没有本地卡片。用“发布 / 接收知识卡片”添加。</p>')
@@ -783,7 +807,7 @@
     return button
   }
 
-  var TEXT_EXTS = ['.md', '.markdown', '.txt', '.csv', '.tsv', '.tex', '.json', '.log', '.yml', '.yaml', '.xml', '.html', '.css', '.js']
+  var TEXT_EXTS = ['.md', '.markdown', '.txt', '.csv', '.tsv', '.tex', '.json', '.log', '.yml', '.yaml', '.xml', '.html', '.css', '.js', '.zc']
 
   function isPreviewable(item) {
     if (item.kind !== 'file') return true /* records show their payload */

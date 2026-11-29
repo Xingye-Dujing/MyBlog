@@ -1842,6 +1842,7 @@
       actions.appendChild(openButton(entry))
       actions.appendChild(shareButton(entry))
       actions.appendChild(pathButton(entry))
+      if (entry.exists) actions.appendChild(deleteFileButton(entry))
     }
 
     main.appendChild(head)
@@ -1998,7 +1999,30 @@
         if (!ok) return
         apiPost('/snapshot/delete', { app: entry.app || effectiveApp(), path: entry.path })
           .then(function () {
+            delete model.selected[entry.key]
             toast('快照已删除')
+            loadArchive()
+          })
+          .catch(function (err) {
+            toast('删除失败：' + (err && err.message ? err.message : err), 'error')
+          })
+      })
+    }
+    return button
+  }
+
+  function deleteFileButton(entry) {
+    var button = el('button', 'danger', '删除')
+    button.type = 'button'
+    button.title = '永久删除这个文档文件'
+    button.onclick = function () {
+      ask('删除文档文件？此操作不可撤销。\n' + entry.title,
+        { title: '删除文档', ok: '删除', danger: true }).then(function (ok) {
+        if (!ok) return
+        apiPost('/file/delete', { path: entry.path })
+          .then(function () {
+            delete model.selected[entry.key]
+            toast('文档已删除')
             loadArchive()
           })
           .catch(function (err) {

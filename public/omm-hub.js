@@ -5510,6 +5510,12 @@
     return value || fallback;
   }
 
+  function kgFont(size) {
+    var family = kgCssVar('--zen-font-text', 'sans-serif');
+    var scale = parseFloat(kgCssVar('--zen-fscale', '1')) || 1;
+    return Math.round(size * scale) + 'px ' + family;
+  }
+
   function renderKnowledgeGraph() {
     if (!els.kgCanvas || !window.echarts) return;
     var chart = window.echarts.getInstanceByDom(els.kgCanvas);
@@ -5519,6 +5525,12 @@
       window.kgChartEl = els.kgCanvas;
     }
     var list = graphCards.slice(0, 120);
+    var ink = kgCssVar('--ink', '#26231f');
+    var inkDim = kgCssVar('--dim', 'rgba(26,26,26,0.4)');
+    var refColor = kgCssVar('--zen-swatch-blue', '#5b7692');
+    var tagColor = kgCssVar('--zen-swatch-olive', '#7c7f42');
+    var fontFamily = kgCssVar('--zen-font-text', 'sans-serif');
+    var fontScale = parseFloat(kgCssVar('--zen-fscale', '1')) || 1;
     if (!list.length) {
       chart.clear();
       chart.setOption({
@@ -5526,7 +5538,7 @@
           type: 'text', left: 'center', top: 'middle',
           style: {
             text: '没有卡片：在任意产品的右下角“卡”按钮剪藏内容后即可看到关系图。',
-            fill: kgCssVar('--text-faint', '#888'), font: '14px sans-serif',
+            fill: kgCssVar('--text-faint', '#888'), font: kgFont(12),
           },
         }],
       }, true);
@@ -5548,12 +5560,9 @@
         if (ta.some(function (t) { return tb.indexOf(t) >= 0; })) edges.push({ a: i, b: j, kind: 'tag' });
       }
     }
-    var ink = kgCssVar('--ink', '#26231f');
-    var inkDim = kgCssVar('--dim', 'rgba(26,26,26,0.4)');
-    var refColor = kgCssVar('--zen-swatch-blue', '#5b7692');
-    var tagColor = kgCssVar('--zen-swatch-olive', '#7c7f42');
     chart.setOption({
       animationDuration: 300,
+      textStyle: { fontFamily: fontFamily, fontSize: Math.round(11 * fontScale), color: inkDim },
       tooltip: {
         trigger: 'item',
         formatter: function (p) {
@@ -5572,7 +5581,7 @@
             name: c.content.slice(0, 12),
             symbolSize: 18,
             itemStyle: { color: c.color || refColor, borderColor: ink, borderWidth: 1 },
-            label: { color: ink, fontSize: 10 },
+            label: { color: ink, fontFamily: fontFamily, fontSize: Math.round(10 * fontScale) },
             cardIndex: i,
           };
         }),

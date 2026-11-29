@@ -249,6 +249,7 @@ _PRODUCT_FS_CAPABILITIES = frozenset(
         "snapshots",
         "snapshot/rename",
         "snapshot/delete",
+        "file/delete",
         "archive",
         "shared",
         "file",
@@ -298,6 +299,7 @@ _FS_ROUTE_CAPABILITIES = {
     "/__omm/fs/save": "save",
     "/__omm/fs/snapshot/rename": "snapshot/rename",
     "/__omm/fs/snapshot/delete": "snapshot/delete",
+    "/__omm/fs/file/delete": "file/delete",
     "/__omm/fs/docx2pdf/config": "docx2pdf/config",
     "/__omm/fs/open": "open",
 }
@@ -1190,6 +1192,7 @@ def _sort_stamp(value: str) -> float:
 TEXT_EXTS = {
     ".md", ".markdown", ".txt", ".csv", ".tsv", ".tex", ".json", ".log",
     ".html", ".css", ".js", ".ts", ".yml", ".yaml", ".xml", ".srt", ".vtt",
+    ".zc",
 }
 MAX_SEARCH_BYTES = 2 * 1024 * 1024
 
@@ -1231,7 +1234,7 @@ def search_file_contents(
         if len(matches) >= limit:
             truncated = True
             break
-        if entry.get("kind") != "file" or not entry.get("exists"):
+        if not entry.get("exists"):
             continue
         path = Path(str(entry.get("path") or ""))
         if path.suffix.lower() not in TEXT_EXTS:
@@ -1252,7 +1255,7 @@ def search_file_contents(
                 "app": entry.get("app"),
                 "app_name": entry.get("app_name"),
                 "name": entry.get("name") or path.name,
-                "title": entry.get("title") or entry.get("name") or path.name,
+                "title": entry.get("label") or entry.get("title") or entry.get("name") or path.name,
                 "path": str(path),
                 "mime": entry.get("mime") or "",
                 "count": count,
@@ -1306,6 +1309,8 @@ def list_archive(app: str, all_apps: bool = True, limit: int = 500) -> Dict[str,
     for meta in list_snapshots(app, all_apps=all_apps, limit=limit):
         record = dict(meta)
         record["kind"] = "snapshot"
+        snapshot_path = Path(str(record.get("path") or ""))
+        record["exists"] = snapshot_path.is_file()
         record["label"] = str(meta.get("label") or meta.get("name") or "")
         record["sort"] = float(meta.get("mtime") or 0)
         items.append(record)
@@ -1372,6 +1377,22 @@ def read_shared_file(raw: str) -> Tuple[bytes, str]:
     if not path.is_file():
         raise ValueError("文件不存在")
     return path.read_bytes(), mime_for(path.name)
+
+
+def delete_file(raw: str) -> Dict[str, Any]:
+    path = Path(os.path.expandvars(os.path.expanduser(str(raw or "")))).resolve()
+    allowed_files, _dirs = _resource_paths()
+    if path not in allowed_files:
+        raise ValueError("只能删除已注册的存档文件")
+    path.unlink()
+    cfg = load_config()
+    for entry in (cfg.get("apps") or {}).values():
+        resources = (entry or {}).get("resources") or {}
+        for key, item in list(resources.items()):
+            if Path(str((item or {}).get("path") or "")).resolve() == path:
+                resources.pop(key, None)
+    _write_config(cfg)
+    return {"ok": True, "path": str(path)}
 
 
 def open_folder(app: str) -> Dict[str, Any]:
@@ -2167,6 +2188,11 @@ def handle_post(
             )
         if path == "/__omm/fs/snapshot/delete":
             return _json(200, delete_snapshot(str(payload.get("path") or "")))
+        if path == "/__omm/fs/file/delete":
+            try:
+                return _json(200, delete_file(str(payload.get("path") or "")))
+            except Exception as exc:  # noqa: BLE001
+                return _error(400, str(exc))
         if path == "/__omm/fs/pdf/tool":
             try:
                 result = pdf_tool(payload)
