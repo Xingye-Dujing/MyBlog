@@ -98,6 +98,27 @@ def _copy_referenced_assets(html_name: str, dest: Path) -> None:
             shutil.copy2(src, dest / src.name)
 
 
+def _copy_referenced_vendor_assets(html_name: str, dest: Path) -> None:
+    """Copy nested vendor scripts/styles a page references (e.g. echarts).
+
+    _copy_referenced_assets intentionally skips nested paths and per-app
+    vendor trees come from the registry. The hub shell has no registry entry,
+    so derive its nested vendor files from the page itself.
+    """
+    text = (ROOT / html_name).read_text(encoding="utf-8", errors="replace")
+    refs = set(_LOCAL_ASSET_RE.findall(text)) | set(_MODULE_ASSET_RE.findall(text))
+    for ref in refs:
+        parts = ref.replace("\\", "/").split("/")
+        if parts[0] != "vendor" or len(parts) < 2:
+            continue
+        src = ROOT.joinpath(*parts)
+        if not src.is_file():
+            raise FileNotFoundError("vendor asset missing: %s" % src)
+        target = dest.joinpath(*parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, target)
+
+
 def _copy_common(dest: Path) -> None:
     for asset in ("icon.ico", "icon-writer.ico", "icon-writer.png"):
         src = ROOT / asset
@@ -310,6 +331,7 @@ def _stage_shell(dest: Path, common_assets=()) -> None:
         if src.is_file():
             shutil.copy2(src, dest / src.name)
     _copy_referenced_assets("omm-hub.html", dest)
+    _copy_referenced_vendor_assets("omm-hub.html", dest)
     copy_zen_styles(dest, "hub")
     copy_zen_ui(dest)
     copy_shared_lib(dest)
