@@ -1049,14 +1049,33 @@
 
   ZenCanvasInstance.prototype._moveSelectionBy = function (dx, dy) {
     if (!this.state.selectedNodeIds.size) return this
-    var moved = false
-    this.collectGroupNodes(Array.from(this.state.selectedNodeIds)).forEach(function (el) {
-      if (!el || el.classList.contains('locked')) return
+    var nodes = this.collectGroupNodes(Array.from(this.state.selectedNodeIds)).filter(function (el) {
+      return el && !el.classList.contains('locked')
+    })
+    if (!nodes.length) return this
+
+    // Keep the whole selection inside the canvas. If it is already outside an
+    // edge, allow movement back in but never push it further out; no node jumps.
+    var minLeft = Infinity, minTop = Infinity, maxRight = -Infinity, maxBottom = -Infinity
+    nodes.forEach(function (el) {
+      var x = num(el.style.left, 0), y = num(el.style.top, 0)
+      minLeft = Math.min(minLeft, x)
+      minTop = Math.min(minTop, y)
+      maxRight = Math.max(maxRight, x + el.offsetWidth)
+      maxBottom = Math.max(maxBottom, y + el.offsetHeight)
+    })
+    var width = this.inner.offsetWidth || 10000
+    var height = this.inner.offsetHeight || 10000
+    if (dx < 0) dx = minLeft > 0 ? Math.max(dx, -minLeft) : 0
+    else if (dx > 0) dx = maxRight < width ? Math.min(dx, width - maxRight) : 0
+    if (dy < 0) dy = minTop > 0 ? Math.max(dy, -minTop) : 0
+    else if (dy > 0) dy = maxBottom < height ? Math.min(dy, height - maxBottom) : 0
+    if (!dx && !dy) return this
+
+    nodes.forEach(function (el) {
       el.style.left = num(el.style.left, 0) + dx + 'px'
       el.style.top = num(el.style.top, 0) + dy + 'px'
-      moved = true
     })
-    if (!moved) return this
     this.renderConnections()
     this._changed()
     return this
