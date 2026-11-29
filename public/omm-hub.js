@@ -3637,6 +3637,13 @@
         delete loadTimers[appId];
       }
       renderLayout();
+      // A reload leaves focus on the hub shell. Restore it to the focused
+      // product so keyboard shortcuts reach the product, not the shell.
+      var paneId = findPaneByApp(appId);
+      if (paneId === state.focused) {
+        frame.focus();
+        try { frame.contentWindow.focus(); } catch (e) { /* cross-origin */ }
+      }
     });
     els.iframeLayer.appendChild(frame);
     frames.set(appId, frame);
