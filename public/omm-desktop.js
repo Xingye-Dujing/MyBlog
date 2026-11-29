@@ -983,10 +983,10 @@
     '        <button class="omm-secondary" id="omm-refresh-archive" type="button">刷新</button></div>',
     '      <div class="omm-scope" id="omm-archive-scope"></div>',
     '      <div class="omm-search" id="omm-search-wrap"><input class="omm-input" id="omm-search" type="search" placeholder="搜索存档：名称、应用或扩展名…" autocomplete="off" /><button id="omm-search-clear" type="button" aria-label="清空搜索">×</button></div>',
-    '      <div class="omm-chips" role="group" aria-label="按类型筛选">',
-    '        <button type="button" data-kind="all" aria-pressed="true">全部</button>',
-    '        <button type="button" data-kind="file" aria-pressed="false">文档</button>',
-    '        <button type="button" data-kind="snapshot" aria-pressed="false">快照</button>',
+    '      <div class="zenui-chips" role="group" aria-label="按类型筛选">',
+    '        <button type="button" class="zenui-chip" data-kind="all" aria-pressed="true">全部</button>',
+    '        <button type="button" class="zenui-chip" data-kind="file" aria-pressed="false">文档</button>',
+    '        <button type="button" class="zenui-chip" data-kind="snapshot" aria-pressed="false">快照</button>',
     '      </div>',
     '      <div class="omm-help">快照记录的是<b>应用状态</b>：本地存储、会话存储与 IndexedDB 数据，可恢复到任意时间点；文档是磁盘上的文件，可在对应应用中重新打开。点快照右侧的 ⓘ 可查看它具体包含什么。勾选条目后可批量删除。</div>',
     '      <div class="omm-row" id="omm-pick-row"><label class="omm-pick-all"><input type="checkbox" id="omm-pick-all" /> 全选当前列表</label></div>',
@@ -1091,10 +1091,10 @@
       applyQuery()
       search.focus()
     })
-    model.root.querySelectorAll('.omm-chips button').forEach(function (button) {
+    model.root.querySelectorAll('.zenui-chip[data-kind]').forEach(function (button) {
       button.addEventListener('click', function () {
         model.filters.kind = button.dataset.kind || 'all'
-        model.root.querySelectorAll('.omm-chips button').forEach(function (other) {
+        model.root.querySelectorAll('.zenui-chip[data-kind]').forEach(function (other) {
           other.setAttribute('aria-pressed', other === button ? 'true' : 'false')
         })
         renderArchive()

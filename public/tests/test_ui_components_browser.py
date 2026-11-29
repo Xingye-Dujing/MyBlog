@@ -169,13 +169,13 @@ def test_shared_overlays_keyboard_focus_and_responsive_width():
             # ZenLink uses the shared popover/CSS and persists a real local card.
             assert page.locator('#zen-link-btn').count() == 0
             page.evaluate("window.ZenLink.open(document.getElementById('opener'))")
-            page.locator('#zen-link-panel.open').wait_for(state='visible')
+            page.locator('.zenui-modal.on').wait_for(state='visible')
             assert page.evaluate('document.activeElement.id') == 'zlp-text'
-            panel_style = page.locator('#zen-link-panel').get_attribute('style') or ''
+            panel_style = page.locator('.zenui-modal-card').get_attribute('style') or ''
             assert all(token not in panel_style for token in ('color', 'background', 'z-index', 'border-radius'))
             page.locator('#zlp-text').fill('共享卡片面板回归')
             page.locator('button[data-to=""]').click()
-            page.locator('#zen-link-panel.open').wait_for(state='hidden')
+            page.locator('.zenui-modal.on').wait_for(state='hidden')
             cards = page.evaluate("JSON.parse(localStorage.getItem('zen.cards.v1') || '[]')")
             assert cards[0]['content'] == '共享卡片面板回归'
             assert not errors, errors[:3]

@@ -1,5 +1,5 @@
 param(
-  [string]$Tag = 'v1.0.70',
+  [string]$Tag = 'v1.0.71',
   [string]$AssetDir = (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'dist'),
   [string[]]$Names
 )

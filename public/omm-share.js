@@ -592,16 +592,36 @@
       '    <span class="osh-summary"></span>' +
       '  </div>' +
       '  <div class="osh-items">' +
-      '    <div class="osh-chips"></div>' +
+      '    <div class="zenui-chips" data-osh-chips></div>' +
       '    <div class="osh-list"></div>' +
       '    <div class="osh-foot"></div>' +
       '  </div>' +
+      '  <div class="osh-cards"></div>' +
       '  <div class="osh-rules" hidden></div>' +
       '</div>'
 
     root.addEventListener('click', function (event) {
       var target = event.target
       if (!target || !target.closest) return
+      var cardAct = target.closest('[data-card-act]')
+      if (cardAct) {
+        var id = cardAct.dataset.cardId
+        var cards = (window.ZenLink && window.ZenLink.listCards) ? window.ZenLink.listCards() : []
+        var card = cards.filter(function (c) { return c && c.id === id })[0]
+        if (!card) return
+        if (cardAct.dataset.cardAct === 'delete') {
+          window.ZenLink.removeCard(id)
+          state.toast('已删除卡片')
+          render()
+        } else if (cardAct.dataset.cardAct === 'view') {
+          state.toast(card.content.slice(0, 80))
+        } else if (cardAct.dataset.cardAct === 'send') {
+          window.ZenLink.publish(card, '')
+          state.toast('已存入本地卡片库')
+          render()
+        }
+        return
+      }
       var action = target.closest('[data-act]')
       if (action) {
         if (action.dataset.act === 'refresh') refresh()
@@ -611,7 +631,7 @@
         }
         return
       }
-      var chip = target.closest('.osh-chip[data-channel]')
+      var chip = target.closest('.zenui-chip[data-channel]')
       if (chip) {
         state.channel = chip.dataset.channel || ''
         render()
@@ -664,8 +684,9 @@
   function render() {
     if (!state.root) return
     var root = state.root
+    renderCards(root)
     var summary = root.querySelector('.osh-summary')
-    var chips = root.querySelector('.osh-chips')
+    var chips = root.querySelector('.zenui-chips[data-osh-chips]')
     var list = root.querySelector('.osh-list')
     var foot = root.querySelector('.osh-foot')
     var rules = root.querySelector('.osh-rules')
@@ -734,8 +755,28 @@
     }
   }
 
+  function renderCards(root) {
+    var host = root.querySelector('.osh-cards')
+    if (!host) return
+    if (!window.ZenLink || !window.ZenLink.listCards) {
+      host.innerHTML = ''
+      return
+    }
+    var cards = window.ZenLink.listCards().slice(-20).reverse()
+    host.innerHTML = '<h3>本地知识卡片</h3>' +
+      (cards.length
+        ? cards.map(function (card) {
+            var text = ZenUtil.esc(String(card.content || '').slice(0, 50))
+            return '<div class="osh-card-row"><span>' + text + '</span>' +
+              '<button type="button" data-card-act="view" data-card-id="' + ZenUtil.esc(card.id) + '">查看</button>' +
+              '<button type="button" data-card-act="send" data-card-id="' + ZenUtil.esc(card.id) + '">存入</button>' +
+              '<button type="button" class="danger" data-card-act="delete" data-card-id="' + ZenUtil.esc(card.id) + '">删除</button></div>'
+          }).join('')
+        : '<p class="osh-card-empty">还没有本地卡片。用“发布 / 接收知识卡片”添加。</p>')
+  }
+
   function chip(id, label, count, active) {
-    var button = el('button', 'osh-chip', label + (count ? ' · ' + count : ''))
+    var button = el('button', 'zenui-chip', label + (count ? ' · ' + count : ''))
     button.type = 'button'
     button.dataset.channel = id
     button.setAttribute('aria-pressed', active ? 'true' : 'false')
