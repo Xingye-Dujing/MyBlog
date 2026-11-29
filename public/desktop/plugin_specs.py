@@ -142,6 +142,7 @@ BUILTIN_PLUGINS: List[Dict[str, Any]] = [
     {
         "id": "latex",
         "name": "LaTeX 编译工作台",
+        "version": "1.0.86",
         "glyph": "T",
         "description": "TeX 编写与 PDF / DOCX 生成",
         "entry": "omm-latex.html",
