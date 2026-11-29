@@ -844,7 +844,7 @@
     var header = node.querySelector('.node-header')
     header.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.isPrimary === false) return
-      if (e.target.closest('.node-action-btn') || e.target.closest('.node-port')) return
+      if (e.target.closest('.node-action-btn, .collapse-indicator, .node-port')) return
       if (e.altKey) {
         if (!self.state.selectedNodeIds.has(rec.id)) {
           self.clearSelection()
@@ -1048,18 +1048,18 @@
   }
 
   ZenCanvasInstance.prototype._moveSelectionBy = function (dx, dy) {
-    var self = this
+    if (!this.state.selectedNodeIds.size) return this
     var moved = false
-    this.state.selectedNodeIds.forEach(function (id) {
-      var rec = self._nodeById(id)
-      if (!rec || rec.locked) return
-      rec.el.style.left = num(rec.el.style.left, 0) + dx + 'px'
-      rec.el.style.top = num(rec.el.style.top, 0) + dy + 'px'
+    this.collectGroupNodes(Array.from(this.state.selectedNodeIds)).forEach(function (el) {
+      if (!el || el.classList.contains('locked')) return
+      el.style.left = num(el.style.left, 0) + dx + 'px'
+      el.style.top = num(el.style.top, 0) + dy + 'px'
       moved = true
     })
-    if (!moved) return
+    if (!moved) return this
     this.renderConnections()
     this._changed()
+    return this
   }
 
   ZenCanvasInstance.prototype._initNodeActions = function (rec) {
@@ -1096,12 +1096,7 @@
     })
     node.addEventListener('keydown', function (e) {
       if (e.target !== node || e.defaultPrevented) return
-      var step = e.shiftKey ? 10 : 1
-      if (e.key === 'ArrowLeft') self._moveSelectionBy(-step, 0)
-      else if (e.key === 'ArrowRight') self._moveSelectionBy(step, 0)
-      else if (e.key === 'ArrowUp') self._moveSelectionBy(0, -step)
-      else if (e.key === 'ArrowDown') self._moveSelectionBy(0, step)
-      else if (e.key === 'Enter' || e.key === ' ') {
+      if (e.key === 'Enter' || e.key === ' ') {
         if (e.shiftKey || e.ctrlKey || e.metaKey) self.toggleSelect(rec.id)
         else {
           self.clearSelection()
@@ -1612,12 +1607,31 @@
     return this
   }
 
-  ZenCanvasInstance.prototype._collectMoveNodes = function (id) {
+  /* A group and every unlocked node connected to it move/collapse as one unit.
+   * Traversal follows connections through nested groups and is cycle-safe. */
+  ZenCanvasInstance.prototype.collectGroupNodes = function (ids) {
     var self = this
+    var seen = Object.create(null)
+    var out = []
+    function add(id) {
+      if (seen[id]) return
+      var rec = self._nodeById(id)
+      if (!rec || rec.locked) return
+      seen[id] = 1
+      out.push(rec.el)
+      if (rec.type !== 'group') return
+      self.state.connections.forEach(function (c) {
+        if (c.from === id) add(c.to)
+        else if (c.to === id) add(c.from)
+      })
+    }
+    ;(ids || []).forEach(add)
+    return out
+  }
+
+  ZenCanvasInstance.prototype._collectMoveNodes = function (id) {
     var ids = this.state.selectedNodeIds.has(id) ? Array.from(this.state.selectedNodeIds) : [id]
-    return ids.map(function (i) {
-      return self._nodeEl(i)
-    })
+    return this.collectGroupNodes(ids)
   }
 
   ZenCanvasInstance.prototype.deleteSelection = function () {
@@ -2229,6 +2243,16 @@
       } else if (mod && key.toLowerCase() === 'd') {
         e.preventDefault()
         self.duplicate()
+      } else if (!mod && !e.altKey && (
+        key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown'
+      )) {
+        if (!self.state.selectedNodeIds.size) return
+        e.preventDefault()
+        var step = e.shiftKey ? 10 : 1
+        if (key === 'ArrowLeft') self._moveSelectionBy(-step, 0)
+        else if (key === 'ArrowRight') self._moveSelectionBy(step, 0)
+        else if (key === 'ArrowUp') self._moveSelectionBy(0, -step)
+        else self._moveSelectionBy(0, step)
       } else if (key === 'Delete' || key === 'Backspace') {
         e.preventDefault()
         self.deleteSelection()

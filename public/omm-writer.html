@@ -9379,7 +9379,7 @@
             // --- 节点头：移动节点 ---
             // 标题上的按钮/改名输入框要留给点击自己处理
             const headerBtn = target.closest
-              ? target.closest('.node-action-btn, .node-title-edit, .todo-checkbox, .node-port')
+              ? target.closest('.node-action-btn, .collapse-indicator, .node-title-edit, .todo-checkbox, .node-port')
               : null
             if (header && !content && !headerBtn && !locked) {
               this._clearLongPress()
@@ -14159,33 +14159,26 @@
                 break
               case 'toggleGroup':
                 const gn = target.closest('.node')
-                if (gn) {
+                if (gn && ZenWriterCanvas) {
                   const isCollapsed = gn.dataset.groupCollapsed === 'true'
-                  const nodeId = gn.id
-                  const childIds = new Set()
-                  AppState.connections.forEach((conn) => {
-                    if (conn.from === nodeId) childIds.add(conn.to)
-                    else if (conn.to === nodeId) childIds.add(conn.from)
-                  })
+                  const members = ZenWriterCanvas.collectGroupNodes([gn.id]).filter(
+                    (el) => el !== gn && !el.classList.contains('locked'),
+                  )
                   if (isCollapsed) {
                     delete gn.dataset.groupCollapsed
-                    gn.querySelector('.collapse-indicator').classList.remove('collapsed')
-                    childIds.forEach((id) => {
-                      const child = document.getElementById(id)
-                      if (child) {
-                        child.classList.remove('hidden-by-group-conn')
-                        child.style.display = ''
-                      }
+                    gn.querySelector('.collapse-indicator')?.classList.remove('collapsed')
+                    members.forEach((el) => {
+                      el.classList.remove('hidden-by-group-conn')
+                      el.style.display = ''
+                      if (el.dataset.type === 'group') delete el.dataset.groupCollapsed
                     })
                   } else {
                     gn.dataset.groupCollapsed = 'true'
-                    gn.querySelector('.collapse-indicator').classList.add('collapsed')
-                    childIds.forEach((id) => {
-                      const child = document.getElementById(id)
-                      if (child && !child.classList.contains('locked')) {
-                        child.classList.add('hidden-by-group-conn')
-                        child.style.display = 'none'
-                      }
+                    gn.querySelector('.collapse-indicator')?.classList.add('collapsed')
+                    members.forEach((el) => {
+                      el.classList.add('hidden-by-group-conn')
+                      el.style.display = 'none'
+                      if (el.dataset.type === 'group') el.dataset.groupCollapsed = 'true'
                     })
                   }
                   ConnectionManager.renderAll()
