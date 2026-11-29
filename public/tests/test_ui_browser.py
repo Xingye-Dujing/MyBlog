@@ -27,9 +27,9 @@ def test_ui_smoke_offline():
     try:
         with playwright.sync_playwright() as p:
             try:
-                browser = p.chromium.launch(headless=True)
+                browser = p.chromium.launch(headless=True, channel="chrome")
             except Exception as exc:  # 浏览器未安装时静默跳过
-                pytest.skip('Chromium 不可用：%s' % exc)
+                pytest.skip('Chrome 不可用：%s' % exc)
             page = browser.new_page()
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))

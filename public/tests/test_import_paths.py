@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """锁定 agent_workspace 的导入方式。
 
-包内有一个 ``types.py``，如果把包目录本身放进 sys.path，它会遮蔽标准库
-``types`` 并导致循环导入。唯一支持的用法是把 ``public/`` 放进 sys.path，
-再以 ``agent_workspace.<模块>`` 的包路径导入（conftest.py 已如此配置）。
+包内有一个 ``types.py``，因此不要把 ``agent_workspace/`` 本身放进 sys.path。
+唯一支持的用法是把 ``public/`` 放进 sys.path，再以 ``agent_workspace.<模块>``
+的包路径导入（conftest.py 已如此配置）。Python 3.12 下扁平导入不一定立即失败，
+所以测试直接锁定标准库 ``types`` 没有被项目模块遮蔽。
 """
 from __future__ import annotations
 
@@ -37,10 +38,11 @@ def test_package_path_import_is_supported():
     assert 'True' in result.stdout
 
 
-def test_flat_import_is_known_unsupported():
-    """Document the caveat with an executable assertion, not just a comment."""
+def test_package_import_does_not_shadow_stdlib_types():
     result = _run(
-        "import sys; sys.path.insert(0, %r); import omm_data" % str(PKG)
+        "import sys; sys.path.insert(0, %r); "
+        "import types; import agent_workspace.omm_data; "
+        "print(types.__file__)" % str(PUBLIC)
     )
-    assert result.returncode != 0
-    assert 'MappingProxyType' in result.stderr or 'circular import' in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert str(PKG / 'types.py') not in result.stdout

@@ -18,7 +18,7 @@
 - Untrusted HTML must pass through `lib/zen-html.js` (`ZenHTML.sanitize`); do not add product-private sanitisers. Escape every imported id used in an HTML attribute.
 - Bridge load order is `omm-embed.js` → `omm-desktop.js` → `omm-share.js`. Keep these and `viz-bridge.js` at the `public/` root; the zenviz-core template references `viz-bridge.js` by bare name.
 - Cross-product data goes through `OMMShare` / `OMMDesktop` / ZenCard. Never wildcard `postMessage`; validate both `event.origin` and `event.source`, and reply to an explicit origin.
-- New product: `python public/tools/new_product.py <id> <名称> <字标> <描述> --port <端口> --channels <频道>`. It generates files and prints the registry entry but does not register the product.
+- New product: `python public/tools/new_product.py <id> <name> <wordmark> <description> --port <port> --channels <channels>`. It generates files and prints the registry entry but does not register the product.
 - `public/desktop/plugin_specs.py` `BUILTIN_PLUGINS` is the product registry. Conventional entries are `public/omm-<id>.html`. Also wire `DESKTOP_EXE_NAMES`, runtime/offline staging, tests, and JSON/AI specs when applicable. Imported plugins are forced to `static`.
 - AI product knowledge comes from `PRODUCTS` in `public/agent_workspace/omm_data.py`; skills derive from it. Do not hand-edit generated skill lists.
 - `public/server/*` code must work both in the source tree (assets one directory up) and staged plugins (assets beside the backend).
@@ -39,7 +39,7 @@ Run from the repo root. Requires Node `^20.19.0 || >=22.12.0` and Python 3.12+.
   - `python -m unittest discover -s tests -p 'test_build_consistency.py' -v`
   - `public/.venv/Scripts/python.exe -m pytest public/tests/test_table_api.py::test_origin_and_host_guards -q`
   - `public/.venv/Scripts/python.exe -m unittest discover -s tests/e2e -v -k test_hub_cmdk_finds_product_owned_data`
-- First-time E2E setup: `public/.venv/Scripts/python.exe -m playwright install chromium-headless-shell`.
+- All browser tests use the locally installed Google Chrome and driver through Playwright `channel="chrome"`; never download or install Playwright browsers.
 - Playwright must use the shared UI: click `.zenui-select-trigger` then `.zenui-option` for `data-zen-select`, and `.zenui-ok` for `ZenUI.dialog.confirm`. Native selects are hidden and confirms are not browser dialogs.
 
 ## Generated files and versions
@@ -66,4 +66,4 @@ Run from the repo root. Requires Node `^20.19.0 || >=22.12.0` and Python 3.12+.
 - `public/tests/test_table_api.py::test_cancel` and `::test_origin_and_host_guards` intermittently raise `ConnectionAbortedError` (WinError 10053) in the full suite but pass alone. Do not treat one occurrence as a regression.
 - There is no CI test workflow; only `.github/workflows/macos-build.yml` exists. Run regression locally before committing.
 - On Windows the `.venv/Scripts/python.exe` launcher can spawn a base-Python child. Stopping only the launcher leaves Hub/product servers alive; stop the matching process tree before restarting runtime tests.
-- Running the hub from source with `--plugins build/plugin-dirs` makes the staged plugins `source: user`, so each product gets only `IMPORTED_FS_CAPABILITIES` and every `/__omm/fs/*` call beyond `status` returns 403 `当前插件没有此桌面能力`. Register the staged ids in `build/plugin-dirs/capabilities.json` (`{"trusted": [...]}`) and restart the hub; `build_plugins.py` regeneration wipes this file, so re-add it afterwards. Packaged builds read plugins from `root/plugins` as `bundled` and need no trust file.
+- Running the hub from source with `--plugins build/plugin-dirs` makes the staged plugins `source: user`, so each product gets only `IMPORTED_FS_CAPABILITIES` and every `/__omm/fs/*` call beyond `status` returns 403 (`current plugin lacks this desktop capability`). Register the staged ids in `build/plugin-dirs/capabilities.json` (`{"trusted": [...]}`) and restart the hub; `build_plugins.py` regeneration wipes this file, so re-add it afterwards. Packaged builds read plugins from `root/plugins` as `bundled` and need no trust file.

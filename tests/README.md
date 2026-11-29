@@ -20,7 +20,7 @@ python tests/run_all.py
 ```
 
 端到端浏览器测试使用仓库自带虚拟环境中的 Playwright（自动由 `run_all.py` 发现并执行）；
-首次运行若缺少浏览器，先执行一次 `public/.venv/Scripts/python.exe -m playwright install chromium-headless-shell`。
+浏览器测试直接使用本机 Google Chrome（Playwright `channel="chrome"`），无需安装 Playwright 浏览器。
 单独运行 E2E：
 
 ```bash

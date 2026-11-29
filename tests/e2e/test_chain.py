@@ -45,7 +45,7 @@ class BrowserCase:
         cls._thread.start()
         cls.base = "http://127.0.0.1:%d/" % cls._server.server_address[1]
         cls._pw = sync_playwright().start()
-        cls.browser = cls._pw.chromium.launch(headless=True)
+        cls.browser = cls._pw.chromium.launch(headless=True, channel="chrome")
 
     @classmethod
     def tearDownClass(cls):

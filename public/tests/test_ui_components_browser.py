@@ -88,7 +88,7 @@ def test_shared_overlays_keyboard_focus_and_responsive_width():
     base = 'http://127.0.0.1:%d' % server.server_address[1]
     try:
         with playwright.sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(headless=True, channel="chrome")
             page = browser.new_page(viewport={'width': 375, 'height': 812})
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
@@ -257,7 +257,7 @@ def test_simple_and_rich_menus_are_mutually_exclusive():
     base = 'http://127.0.0.1:%d' % server.server_address[1]
     try:
         with playwright.sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(headless=True, channel="chrome")
             page = browser.new_page(viewport={'width': 900, 'height': 600})
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
@@ -297,7 +297,7 @@ def test_canvas_menu_click_and_right_drag_in_browser():
     base = 'http://127.0.0.1:%d' % server.server_address[1]
     try:
         with playwright.sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
+            browser = p.chromium.launch(headless=True, channel="chrome")
             page = browser.new_page(viewport={'width': 900, 'height': 600})
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))

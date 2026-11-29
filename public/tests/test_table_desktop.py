@@ -39,8 +39,9 @@ def test_build_bundles_openpyxl():
     assert "def _table_backend_args" in build
     assert "--collect-submodules" in build and '"openpyxl"' in build
     workflow = (ROOT.parent / ".github" / "workflows" / "macos-build.yml").read_text(encoding="utf-8")
-    assert "requirements-table.txt" in workflow
-    assert (ROOT / "requirements-table.txt").is_file()
+    assert '.[dev,desktop,latex,table]' in workflow
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert 'table = ["openpyxl>=3.1,<4"]' in pyproject
 
 
 def test_stage_plugin_contains_backend_and_page():
