@@ -13584,6 +13584,28 @@
         // ================================================================
         // 17. GLOBAL EVENT BINDING (event delegation)
         // ================================================================
+        // Shortcuts are bound before any async canvas loading so a fresh page
+        // responds immediately; loading or switching a canvas must not be a
+        // prerequisite for keyboard commands.
+        function bindShortcuts() {
+          window.ZenUI.shortcuts.bind({
+            'alt+arrowleft': function () { NavHistory.go('back') },
+            'alt+arrowright': function () { NavHistory.go('fwd') },
+            'mod+alt+b': function () { BaselineManager.restoreBaseline() },
+            'mod+alt+s': function () { BaselineManager.setBaseline() },
+            'mod+z': { run: function () { History.undo() }, allowInput: true },
+            'mod+shift+z': { run: function () { History.redo() }, allowInput: true },
+            'mod+y': { run: function () { History.redo() }, allowInput: true },
+            'mod+f': function () { SearchManager.focusInput() },
+            'mod+shift+f': function () { DocSearch.open() },
+            'mod+shift+l': function () { CanvasManager.autoLayout() },
+            'shift+l': function () { CanvasManager.autoLayout() },
+            'shift+f': function () { CanvasManager.fitView(); notify(t('notify.fitApplied')) },
+            'mod+a': function () { SelectionManager.selectAll() },
+            '?': function () { openShortcuts() },
+          })
+        }
+
         function bindGlobalEvents() {
           // ---- 层级导航：引用节点悬停预览 + 画布列表视图切换 ----
           RefPreview.init()
@@ -14313,32 +14335,6 @@
             })
           }
 
-          // ---- Keyboard shortcuts ----
-          // 全局快捷键委托共享注册表：修饰键匹配 / 可编辑目标守卫 / 阻止默认行为由 ZenUI.shortcuts 负责；
-          // 文本编辑时让位给光标移动的键位交给可编辑目标守卫处理。
-          window.ZenUI.shortcuts.bind({
-            // 画布间导航历史：Alt+← 后退 / Alt+→ 前进（同浏览器习惯）。
-            'alt+arrowleft': function () { NavHistory.go('back') },
-            'alt+arrowright': function () { NavHistory.go('fwd') },
-            // 基准：Ctrl/⌘+Alt+B 一键恢复（布局记忆），Ctrl/⌘+Alt+S 存基准。
-            'mod+alt+b': function () { BaselineManager.restoreBaseline() },
-            'mod+alt+s': function () { BaselineManager.setBaseline() },
-            // 撤销 / 重做：接管浏览器的原生 undo（否则和画布历史打架），任何位置都触发。
-            'mod+z': { run: function () { History.undo() }, allowInput: true },
-            'mod+shift+z': { run: function () { History.redo() }, allowInput: true },
-            'mod+y': { run: function () { History.redo() }, allowInput: true },
-            // 接管浏览器原生查找，改为聚焦大纲里的搜索框
-            'mod+f': function () { SearchManager.focusInput() },
-            // Ctrl/⌘+Shift+F：全文档搜索（跨画布）
-            'mod+shift+f': function () { DocSearch.open() },
-            // 自动布局 / 适应视图
-            'mod+shift+l': function () { CanvasManager.autoLayout() },
-            'shift+l': function () { CanvasManager.autoLayout() },
-            'shift+f': function () { CanvasManager.fitView(); notify(t('notify.fitApplied')) },
-            // Ctrl/⌘+A：全选画布上的节点。输入框里保持浏览器原生的全选文本。
-            'mod+a': function () { SelectionManager.selectAll() },
-            '?': function () { openShortcuts() },
-          })
           document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
               closeAllDropdowns()
@@ -14560,6 +14556,8 @@
         // 20. INITIALIZATION
         // ================================================================
         async function init() {
+          // 先绑定快捷键，不等任何异步画布加载。
+          bindShortcuts()
           // 画布交互统一由共享引擎承担；产品只提供节点正文与业务数据。
           ZenWriterCanvas = window.ZenCanvas.create({
             scope: 'writer',
