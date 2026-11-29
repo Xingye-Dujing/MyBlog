@@ -28,7 +28,7 @@ test('Hub 页面含数据流入口与面板元素', () => {
 })
 
 test('Hub 注册数据流命令与工具栏分支', () => {
-  assert.ok(hub.includes("{ id: 'data-flow', label: '数据流', def: '' }"))
+  assert.ok(hub.includes("{ id: 'data-flow', label: '数据流', def: 'Ctrl+Alt+F' }"))
   assert.ok(hub.includes("act === 'flow'"))
   assert.ok(hub.includes("action === 'data-flow'"))
   assert.ok(hub.includes('function openDataFlow()'))

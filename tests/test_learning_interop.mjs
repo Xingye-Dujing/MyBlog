@@ -506,9 +506,16 @@ test('Corpus AI 分隔条只有 pointer 捕获、键盘和持久化宽度', () =
 
 test('共享目标由当前频道权限解析，不维护硬编码产品名单', () => {
   const source = read('public/omm-share.js')
-  const availableTargets = vm.runInNewContext(
-    '(' + extractFunction(source, 'availableTargets') + ')', { Object },
-  )
+  const availableTargets = vm.runInNewContext([
+    extractFunction(source, 'appId'),
+    extractFunction(source, 'displayAppName'),
+    extractFunction(source, 'availableTargets'),
+    'availableTargets',
+  ].join('\n'), {
+    Object,
+    LEGACY_APP_IDS: {},
+    appName: (id) => id,
+  })
   const space = {
     channels: [
       {
@@ -538,15 +545,15 @@ test('共享目标由当前频道权限解析，不维护硬编码产品名单',
   assert.deepEqual(plain(availableTargets(space, 'missing')), [])
 })
 
-test('ZenLink 面板使用共享 popover 与 CSS，不注入私有浮层样式', () => {
+test('ZenLink 面板使用共享 modal 与 CSS，不注入私有浮层样式', () => {
   const source = read('public/lib/zen-link.js')
   const styles = read('public/zen/components/components.css')
-  assert.ok(source.includes('ZenUI.popover.open(panel, trigger'))
+  assert.ok(source.includes('ZenUI.modal.open('))
   assert.ok(source.includes('OMMShare.targets()'))
   assert.doesNotMatch(source, /style\.cssText|z-index\s*:|['"]zencard['"],\s*['"]writer['"]/)
   assert.doesNotMatch(source, /innerHTML\s*=\s*[^\n]*selected/)
-  assert.ok(styles.includes('.zenlink-panel.open'))
-  assert.ok(styles.includes('var(--zen-z-popover)'))
+  assert.ok(styles.includes('.zenui-modal'))
+  assert.ok(styles.includes('.zenui-modal.on'))
   assert.ok(read('public/omm-message.html').includes('zen/components/popover.js'))
   assert.doesNotMatch(read('public/zen/products/planner.css'), /zen-link-toast|#zen-link-panel/)
 })
@@ -639,7 +646,7 @@ test('zen-link 独立时只接受同源父窗口，拒绝顶层和其它 loopbac
   }
 })
 
-test('zen-link 发送等待共享总线，失败回退本地且不假成功', async (t) => {
+test('zen-link 发送等待共享总线，失败明确拒绝且不假成功', async (t) => {
   const run = await loadZenLink('')
   t.after(() => run.restore())
   let resolveSend
@@ -652,10 +659,10 @@ test('zen-link 发送等待共享总线，失败回退本地且不假成功', as
 
   run.toasts.length = 0
   run.window.OMMShare.send = async () => { throw new Error('offline') }
-  await run.module.ZenLink.publish({ content: 'fallback' }, 'corpus')
-  const local = JSON.parse(run.storage.getItem('zen.cards.v1'))
-  assert.equal(local.length, 1)
-  assert.equal(local[0].content, 'fallback')
+  const rejected = await run.module.ZenLink.publish({ content: 'fallback' }, 'corpus')
+  assert.equal(rejected, null)
+  assert.equal(run.storage.getItem('zen.cards.v1'), null)
+  assert.ok(run.toasts.some((message) => message.includes('对方无法接收')))
   assert.ok(!run.toasts.some((message) => message.includes('已发送到')))
 
   run.storage.setItem = () => { throw new Error('quota') }

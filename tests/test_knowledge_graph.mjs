@@ -40,7 +40,7 @@ test('Hub 页面包含图谱入口与面板元素', () => {
 })
 
 test('Hub 注册了图谱命令与工具栏分支', () => {
-  assert.ok(hub.includes("{ id: 'knowledge-graph', label: '知识图谱', def: '' }"))
+  assert.ok(hub.includes("{ id: 'knowledge-graph', label: '知识图谱', def: 'Ctrl+Alt+G' }"))
   assert.ok(hub.includes("act === 'graph'"))
   assert.ok(hub.includes("action === 'knowledge-graph'"))
   assert.ok(hub.includes('function openKnowledgeGraph()'))
@@ -263,7 +263,10 @@ test('ZenCard / ZenClip 注册无 UI 卡片响应，Hub 可隐藏采集', () => 
   for (const id of ['zencard', 'zenclip']) {
     const page = read(`public/omm-${id}.html`)
     assert.ok(page.includes(`data-omm-app="${id}"`))
-    assert.ok(page.includes('data-zen-link-ui="false"'))
+    // Card UI lives in the shared modal; products no longer ship a private
+    // floating trigger or a data-zen-link-ui switch.
+    assert.ok(!page.includes('zen-link-ui'))
+    assert.ok(!page.includes('id="zen-link-btn"'))
     assert.ok(page.includes('src="lib/zen-link.js"'))
   }
   assert.ok(hub.includes("var ids = ['zencard', 'zenclip']"))
