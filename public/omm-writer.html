@@ -6180,6 +6180,7 @@
                 // Rebind event to new span
                 NodeManager._initTitleEdit(node)
                 debouncedAutoSave(true)
+                document.removeEventListener('pointerdown', onOutside, true)
               }
               const cancel = () => {
                 if (done) return
@@ -6190,6 +6191,7 @@
                 span.textContent = original
                 input.replaceWith(span)
                 NodeManager._initTitleEdit(node)
+                document.removeEventListener('pointerdown', onOutside, true)
               }
               input.addEventListener('keydown', (ev) => {
                 ev.stopPropagation()
@@ -6204,6 +6206,14 @@
               })
               input.addEventListener('blur', confirm)
               input.addEventListener('mousedown', (ev) => ev.stopPropagation())
+              input.addEventListener('pointerdown', (ev) => ev.stopPropagation())
+              // Capture phase: commit on outside click even if canvas handling
+              // would preventDefault or stop propagation.
+              function onOutside(ev) {
+                if (ev.target === input || (ev.target.closest && ev.target.closest('.node-title-edit'))) return
+                confirm()
+              }
+              document.addEventListener('pointerdown', onOutside, true)
             })
           },
           // ---- Context menu actions ----
@@ -14457,13 +14467,23 @@
               UIManager.setConnColor(dot.dataset.color)
             })
           })
-          document.addEventListener('mousedown', (e) => {
-            if (!e.target.closest('#floating-toolbar') && !e.target.closest('.node-content')) {
+          document.addEventListener('pointerdown', (e) => {
+            // Clicking outside hides the selection toolbar; never steal focus
+            // or clear a caret inside a node-title rename input. Use pointerdown
+            // capture because canvas marquee handling prevents mousedown.
+            if (!e.target.closest('#floating-toolbar') && !e.target.closest('.node-title-edit')) {
               ftBar.classList.remove('visible')
+            }
+            if (
+              !e.target.closest('#floating-toolbar') &&
+              !e.target.closest('.node-content') &&
+              !e.target.closest('.node-title-edit')
+            ) {
               const sel = window.getSelection()
               if (sel) sel.removeAllRanges()
             }
-          })
+
+          }, true)
 
           // ---- Context menu (right-click) ----
           // 外部点击 / 拖走关闭由共享 ZenUI.layer 统一负责，这里只编排显隐与定位。

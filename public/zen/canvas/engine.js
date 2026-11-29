@@ -844,7 +844,7 @@
     var header = node.querySelector('.node-header')
     header.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || e.isPrimary === false) return
-      if (e.target.closest('.node-action-btn, .collapse-indicator, .node-port, .title-text')) return
+      if (e.target.closest('.node-action-btn, .collapse-indicator, .node-port, .title-text, .node-title-edit')) return
       if (e.altKey) {
         if (!self.state.selectedNodeIds.has(rec.id)) {
           self.clearSelection()
