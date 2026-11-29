@@ -66,8 +66,8 @@
     { id: 'close-tab', label: '关闭当前标签', def: 'Ctrl+W' },
     { id: 'command-palette', label: '命令面板', def: 'Ctrl+K' },
     { id: 'global-search', label: '全局内容搜索', def: 'Ctrl+Shift+F' },
-    { id: 'knowledge-graph', label: '知识图谱', def: '' },
-    { id: 'data-flow', label: '数据流', def: '' },
+    { id: 'knowledge-graph', label: '知识图谱', def: 'Ctrl+Alt+G' },
+    { id: 'data-flow', label: '数据流', def: 'Ctrl+Alt+F' },
     { id: 'zen-mode', label: '静心专注', def: 'Ctrl+Shift+Z' },
     { id: 'reopen-tab', label: '重开关闭的标签', def: 'Ctrl+Shift+T' },
     { id: 'notify-panel', label: '通知中心', def: 'Ctrl+Shift+N' },
@@ -133,11 +133,33 @@
   function normalizeKeymap(raw) {
     var out = {};
     var src = raw && typeof raw === 'object' ? raw : {};
+    var used = Object.create(null);
     COMMANDS.forEach(function (cmd) {
       var value = typeof src[cmd.id] === 'string' ? src[cmd.id].trim() : '';
-      out[cmd.id] = value && hasModifier(value) ? value : cmd.def;
+      if (value && hasModifier(value) && !used[value]) {
+        out[cmd.id] = value;
+        used[value] = cmd.id;
+      } else {
+        out[cmd.id] = cmd.def;
+        if (cmd.def) used[cmd.def] = cmd.id;
+      }
     });
     return out;
+  }
+
+  function comboConflict(combo, exceptId) {
+    var map = hubAppearance.keymap || {};
+    for (var id in map) {
+      if (Object.prototype.hasOwnProperty.call(map, id) && id !== exceptId && map[id] === combo) {
+        var cmd = COMMANDS.filter(function (c) { return c.id === id; })[0];
+        return cmd ? cmd.label : id;
+      }
+    }
+    var macros = hubAppearance.macros || [];
+    for (var i = 0; i < macros.length; i++) {
+      if (macros[i].key === combo) return macros[i].name || '命令宏 ' + (i + 1);
+    }
+    return '';
   }
 
   function normalizeMacros(raw) {
@@ -1760,24 +1782,33 @@
     node.classList.add('capturing');
     var previous = node.textContent;
     node.textContent = '按下组合键…';
-    function onKey(event) {
-      event.preventDefault();
-      event.stopPropagation();
+    function finish() {
       node.removeEventListener('keydown', onKey, true);
+      node.removeEventListener('blur', cancel);
       delete node.dataset.capturing;
       node.classList.remove('capturing');
       comboCapturing = false;
-      if (event.key === 'Escape') { node.textContent = previous; return; }
+    }
+    function cancel() {
+      finish();
+      node.textContent = previous;
+    }
+    function onKey(event) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === 'Escape') { cancel(); return; }
       var combo = comboFromEvent(event);
-      if (!combo || !hasModifier(combo)) {
-        node.textContent = previous;
-        if (combo) toast('快捷键至少包含 Ctrl / Alt / Shift 中的一个', 'error');
+      if (!combo) return;
+      if (!hasModifier(combo)) {
+        toast('快捷键至少包含 Ctrl / Alt / Shift 中的一个', 'error');
         return;
       }
+      finish();
       node.textContent = combo;
-      done(combo);
+      if (done(combo) === false) node.textContent = previous;
     }
     node.addEventListener('keydown', onKey, true);
+    node.addEventListener('blur', cancel);
   }
 
   function renderKeymap() {
@@ -1792,8 +1823,14 @@
     Array.prototype.forEach.call(list.querySelectorAll('[data-km]'), function (btn) {
       btn.addEventListener('click', function () {
         captureCombo(btn, function (combo) {
+          var conflict = comboConflict(combo, btn.dataset.km);
+          if (conflict) {
+            toast('快捷键已被“' + conflict + '”占用', 'error');
+            return false;
+          }
           hubAppearance.keymap[btn.dataset.km] = combo;
           saveHubAppearance();
+          return true;
         });
       });
     });

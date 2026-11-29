@@ -771,7 +771,8 @@ test('Hub 全局快捷键避开共享浮层与可编辑控件，自定义组合�
   assert.equal(fn.hasModifier('Ctrl+K'), true)
   assert.equal(fn.hasModifier('Shift+F10'), true)
   assert.equal(fn.hasModifier('K'), false)
-  assert.ok(hub.includes('if (!combo || !hasModifier(combo))'))
+  assert.ok(hub.includes('if (!combo) return;'))
+  assert.ok(hub.includes('if (!hasModifier(combo))'))
   const keymap = loadFunctions(hub, ['hasModifier', 'normalizeKeymap'], {
     COMMANDS: [{ id: 'command-palette', def: 'Ctrl+K' }],
   })

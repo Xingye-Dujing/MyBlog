@@ -1,12 +1,14 @@
 /* OMM-ZEN UI · components/toast
  * ------------------------------------------------------------------
  * The one toast implementation for every product. Renders into the shared
- * shadow layer so no product CSS can style or leak into it. Messages are queued
- * and shown one at a time, in order, so they never overlap or cover each other.
+ * shadow layer so no product CSS can style or leak into it. Several toasts can
+ * be visible at once: a new one is appended at the bottom, older ones move up,
+ * and each disappears on its own without covering the others.
  *
  * API: ZenUI.toast(message, opts) -> close function
  *      ZenUI.toast.clear()
  * opts: { tone: 'info'|'success'|'warning'|'error', duration: ms }
+ *       A tone string is also accepted as the second argument.
  * Depends: zen/components/layer.js
  */
 ;(function (global) {
@@ -15,24 +17,27 @@
   var layer = ui.layer
   if (!layer) throw new Error('zen/ui: core/layer.js must load before components/toast.js')
 
-  var queue = []
-  var active = null
-  var timer = null
+  var live = []
+  var MAX_VISIBLE = 6
 
   function dismiss(item) {
     if (!item) return
-    var i = queue.indexOf(item)
-    if (i >= 0) queue.splice(i, 1)
-    if (active === item) {
-      global.clearTimeout(timer)
-      timer = null
-      active = null
-      if (item.node && item.node.parentNode) item.node.parentNode.removeChild(item.node)
-      pump()
-    }
+    var i = live.indexOf(item)
+    if (i >= 0) live.splice(i, 1)
+    global.clearTimeout(item.timer)
+    if (item.node && item.node.parentNode) item.node.parentNode.removeChild(item.node)
   }
 
-  function show(item) {
+  function toast(message, opts) {
+    var o = typeof opts === 'string' ? { tone: opts } : (opts || {})
+    var text = String(message == null ? '' : message)
+    var item = {
+      message: text,
+      tone: o.tone || (/失败|错误|无法|异常/.test(text) ? 'error' : 'info'),
+      duration: Number(o.duration) || 2600,
+      node: null,
+      timer: null,
+    }
     var l = layer.get()
     var node = document.createElement('div')
     node.className = 'zenui-toast'
@@ -41,33 +46,15 @@
     node.textContent = item.message
     l.toasts.appendChild(node)
     item.node = node
-    active = item
+    live.push(item)
+    if (live.length > MAX_VISIBLE) dismiss(live[0])
+    item.timer = global.setTimeout(function () { dismiss(item) }, item.duration)
     node.addEventListener('click', function () { dismiss(item) })
-    timer = global.setTimeout(function () { dismiss(item) }, item.duration)
-  }
-
-  function pump() {
-    if (active || !queue.length) return
-    show(queue.shift())
-  }
-
-  function toast(message, opts) {
-    var o = opts || {}
-    var text = String(message == null ? '' : message)
-    var item = {
-      message: text,
-      tone: o.tone || (/失败|错误|无法|异常/.test(text) ? 'error' : 'info'),
-      duration: Number(o.duration) || 2600,
-      node: null,
-    }
-    queue.push(item)
-    pump()
     return function () { dismiss(item) }
   }
 
   toast.clear = function () {
-    queue = []
-    if (active) dismiss(active)
+    live.slice().forEach(dismiss)
   }
 
   ui.toast = toast
