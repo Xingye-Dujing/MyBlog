@@ -71,10 +71,22 @@ class Client:
     def __init__(self, base):
         self.base = base
 
+    def _open(self, req):
+        # Windows loopback can abort a just-closed connection (WinError 10053)
+        # before the client reads the response. Retry only that transport
+        # artifact; HTTP errors and genuine server failures still surface.
+        for attempt in range(3):
+            try:
+                return urllib.request.urlopen(req, timeout=10)
+            except (ConnectionAbortedError, ConnectionResetError):
+                if attempt == 2:
+                    raise
+                time.sleep(0.05)
+
     def get(self, path, headers=None):
         req = urllib.request.Request(self.base + path, headers=headers or {})
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with self._open(req) as resp:
                 return resp.status, resp.read(), dict(resp.headers)
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read(), dict(exc.headers)
@@ -90,7 +102,7 @@ class Client:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with self._open(req) as resp:
                 return resp.status, resp.read()
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read()
@@ -213,15 +225,27 @@ def test_preview_node(server, tmp_path):
     assert job["outputs"] == []
 
 
-def test_cancel(server, tmp_path):
+def test_cancel(server, tmp_path, monkeypatch):
     client, _ = server
     path = make_fixture(tmp_path / "src.xlsx")
     _, up = client.post("/api/upload?name=src.xlsx", path.read_bytes(), "application/octet-stream")
     payload = json.loads(up.decode("utf-8"))
+    # Hold the worker until the cancel request arrives: a tiny fixture job can
+    # otherwise finish first and legitimately answer 409 (terminal state).
+    gate = threading.Event()
+    execute_job = serve.execute_job
+
+    def held(job_id, root):
+        gate.wait(30)
+        execute_job(job_id, root)
+
+    monkeypatch.setattr(serve, "execute_job", held)
     _, started = client.post_json("/api/run", workflow(payload["fileId"]))
     status, res = client.post_json("/api/cancel/" + started["jobId"], {})
     assert status == 200 and res["ok"]
     assert serve._jobs[started["jobId"]]["cancelled"]
+    gate.set()
+    wait_job(client, started["jobId"])
 
 
 def test_job_not_found(server):
