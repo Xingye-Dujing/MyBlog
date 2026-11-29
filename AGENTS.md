@@ -25,8 +25,9 @@
 
 ## Commands
 
-Run from the repo root. Requires Node `^20.19.0 || >=22.12.0` and Python 3.10+.
+Run from the repo root. Requires Node `^20.19.0 || >=22.12.0` and Python 3.12+.
 
+- Python environment: `uv venv --clear --python 3.12 public/.venv`, then from `public/` run `uv pip install --python .venv/Scripts/python.exe -e ".[dev,desktop,latex,table]"`. Never install into the global Python.
 - Blog: `npm install`, `npm run dev`, `npm run build`, `npm run preview`.
 - `npm run lint` and `npm run format` only touch `src/`; `public/` is excluded. There is no `npm test`.
 - Required after any `public/` edit: `python tests/product_guard.py --check`. Without `--check`, the guard first repairs quote violations. Focused: `python tests/product_guard.py --only LINK,IMPORT,REGISTRY`.
@@ -51,7 +52,7 @@ Run from the repo root. Requires Node `^20.19.0 || >=22.12.0` and Python 3.10+.
 - Bump the product `version` when its page changes, or suite `VERSION` when a `SHARED_MODULES` file changes. Also update default tags in `.github/workflows/macos-build.yml` and `public/desktop/release/*`.
 - After a version bump, run `python public/desktop/build_plugins.py` before `product_guard.py --check`; `public/dist/catalog.json` is gitignored and stale on a fresh clone.
 - `build_plugins.py` only refreshes `public/dist/` and `public/build/plugin-dirs/`. Desktop/WebView launches load `public/build/desktop/stage/<id>/` and `.../stage/hub/plugins/<id>/`; after changing a shared module, restage those too with `offline.stage()` / `offline.stage_hub()` (the staging calls in `public/desktop/build_exes.py`, without PyInstaller), or the desktop app keeps running the old engine.
-- LaTeX DOCX uses a minimal Python 3.12 tex2word helper. Rebuild it with `python public/tools/build_tex2word_helper.py --tex2word-root E:\tex2word --rebuild`; output lives under gitignored `public/build/tex2word-helper/`. `offline.ensure_tex2word_helper()` stages it into standalone/Hub/plugin bundles. Other build hosts must set `OMM_TEX2WORD_ROOT` to the tex2word fork.
+- LaTeX DOCX uses the project-vendored tex2word fork under `public/vendor/tex2word/`. `server/tex2word_worker.py` is a worker module, not a separately built EXE. PyInstaller bundles the worker, converter, dependencies and `zh_docx.py` directly into standalone/Hub executables through `_tex2word_backend_args()`.
 - `tests/version_baseline.json` is release state. Do not run `--record-baseline` outside a release. Follow `public/desktop/RELEASE.md` for the immutable-tag release flow.
 
 ## Gotchas

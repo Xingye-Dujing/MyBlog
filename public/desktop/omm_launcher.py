@@ -446,7 +446,16 @@ def _window_kwargs(app_id: str, title: str, url: str, default_size) -> dict:
     return kwargs
 
 
+def _run_tex2word_worker() -> None:
+    if os.environ.get("OMM_TEX2WORD_WORKER") != "1":
+        return
+    from tex2word_worker import main as worker_main
+
+    raise SystemExit(worker_main(sys.argv[1:]))
+
+
 def run(app_id: str, debug: bool = False, extras: bool = True) -> None:
+    _run_tex2word_worker()
     if app_id not in APPS:
         raise SystemExit("unknown app: %s (choose from %s)" % (app_id, ", ".join(APPS)))
     html, wanted_port, backend = APPS[app_id]
@@ -525,6 +534,7 @@ def run_hub(
     debug: bool = False, plugin_root: Path | None = None, extras: bool = True
 ) -> None:
     """Open the integrated OMM-ZEN workspace."""
+    _run_tex2word_worker()
     root = resource_root()
     if not (root / HUB_HTML).is_file():
         raise SystemExit("missing %s next to the launcher" % HUB_HTML)

@@ -82,6 +82,41 @@ def _table_backend_args() -> list:
     ]
 
 
+def _tex2word_backend_args() -> list:
+    """Bundle the vendored converter and its worker into the main executable."""
+    vendor = ROOT / "vendor" / "tex2word"
+    styles = vendor / "src" / "tex2word" / "templates" / "styles.xml"
+    return [
+        "--paths", str(ROOT / "server"),
+        "--paths", str(vendor / "src"),
+        "--paths", str(vendor / "tools"),
+        "--hidden-import", "tex2word_worker",
+        "--hidden-import", "tex2word.pipeline",
+        "--hidden-import", "tex2word.validate",
+        "--hidden-import", "zh_docx",
+        "--hidden-import", "latex2mathml.converter",
+        "--hidden-import", "pypdfium2",
+        "--hidden-import", "PIL.Image",
+        "--add-data", "%s%s%s" % (styles, DATA_SEP, "tex2word/templates"),
+        "--exclude-module", "tex2word.cli",
+        "--exclude-module", "tex2word.benchmark",
+        "--exclude-module", "tex2word.render_check",
+        "--exclude-module", "tex2word.frontend.latexml",
+        "--exclude-module", "tex2word.frontend.docx_reader",
+        "--exclude-module", "tex2word.backend.latex_writer",
+        "--exclude-module", "tex2word.mathml.imagemath",
+        "--exclude-module", "citeproc",
+        "--exclude-module", "matplotlib",
+        "--exclude-module", "numpy",
+        "--exclude-module", "pandas",
+        "--exclude-module", "scipy",
+        "--exclude-module", "tkinter",
+        "--exclude-module", "IPython",
+        "--exclude-module", "notebook",
+        "--exclude-module", "pytest",
+    ]
+
+
 def _square_image(source: Path):
     from PIL import Image, ImageOps
 
@@ -173,8 +208,6 @@ def build(app_id: str) -> bool:
     )
 
     # Staging: source page already points at vendor/, bundle its subset.
-    if backend == "latex":
-        offline.ensure_tex2word_helper()
     stage = offline.stage(
         app_id,
         html,
@@ -208,6 +241,8 @@ def build(app_id: str) -> bool:
             "--add-data", "%s%s%s" % (ROOT / "mdforge" / "templates", DATA_SEP, "mdforge/templates"),
             "--add-data", "%s%s%s" % (ROOT / "mdforge" / "docs", DATA_SEP, "mdforge/docs"),
         ]
+    if backend == "latex":
+        args += _tex2word_backend_args()
     if backend == "ai":
         args += _ai_backend_args()
     if backend == "table":
@@ -295,7 +330,6 @@ def build_hub() -> bool:
         encoding="utf-8",
     )
 
-    offline.ensure_tex2word_helper()
     stage = offline.stage_hub(
         BUILD / "stage" / HUB_TARGET,
         common_assets=COMMON_ASSETS,
@@ -328,6 +362,7 @@ def build_hub() -> bool:
         "--add-data", "%s%s%s" % (ROOT / "mdforge" / "templates", DATA_SEP, "mdforge/templates"),
         "--add-data", "%s%s%s" % (ROOT / "mdforge" / "docs", DATA_SEP, "mdforge/docs"),
     ]
+    args += _tex2word_backend_args()
     args += _ai_backend_args()
     args += _table_backend_args()
 
@@ -600,6 +635,8 @@ def main() -> None:
         print("%-14s %-24s -> %s%s" % (FRAMEWORK_TARGET, "plugin-less hub", FRAMEWORK_NAME, APP_SUFFIX))
         print("%-14s %-24s -> %s%s" % (INSTALLER_TARGET, "online installer", INSTALLER_NAME, APP_SUFFIX))
         return
+    if sys.version_info < (3, 12):
+        sys.exit("OMM-ZEN desktop builds require Python 3.12+; use public/.venv")
     if args.clean:
         shutil.rmtree(DIST, ignore_errors=True)
         shutil.rmtree(BUILD, ignore_errors=True)

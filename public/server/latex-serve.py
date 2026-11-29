@@ -41,7 +41,6 @@ from tex2word_adapter import (
     resolve_runtime,
     runtime_info,
     validate_command,
-    validate_external_root,
 )
 
 try:  # Desktop shell only; absent on the public website.
@@ -57,7 +56,7 @@ if not os.environ.get("OMM_PLUGIN_ROOT"):
     if os.path.isfile(os.path.join(os.path.dirname(_SOURCE_ROOT), "omm-latex.html")):
         ROOT = os.path.dirname(_SOURCE_ROOT)
 # 编译工作目录可通过环境变量覆盖。源码树位于 D/E/F 盘时默认放在项目 build 下，
-# 避免把源码、DOCX 与 PyInstaller helper 的临时解包目录写到 C 盘。
+# 避免把源码、DOCX 与 PyInstaller worker 的临时解包目录写到 C 盘。
 def _default_build_dir():
     configured = os.environ.get("OMM_LATEX_BUILD_DIR")
     if configured:
@@ -159,7 +158,7 @@ def miktex_bin():
 
 
 def tex2word_runtime():
-    return resolve_runtime(load_config().get("tex2word_root", ""), ROOT)
+    return resolve_runtime()
 
 
 # 编译超时（秒）。首次编译时 MiKTeX 可能要联网装宏包，给足时间。
@@ -984,7 +983,6 @@ class Handler(SimpleHTTPRequestHandler):
                     "miktex_bin": miktex_bin(),
                     "configured": load_config().get("miktex_bin") or "",
                     "defaults": DEFAULT_MIKTEX_BINS,
-                    "tex2word_root": load_config().get("tex2word_root") or "",
                     "tex2word": runtime_info(runtime, runtime_error),
                 }
             )
@@ -1077,31 +1075,6 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "JSON 解析失败：%r" % (e,)}, 400)
             if not isinstance(payload, dict):
                 return self.send_json({"ok": False, "error": "请求格式无效"}, 400)
-            if "tex2word_root" in payload:
-                raw = str(payload.get("tex2word_root") or "").strip().strip('"')
-                if not raw:
-                    save_config(tex2word_root="")
-                    runtime, runtime_error = tex2word_runtime()
-                    return self.send_json({
-                        "ok": True,
-                        "tex2word_root": "",
-                        "tex2word": runtime_info(runtime, runtime_error),
-                        "reset": True,
-                    })
-                candidate = os.path.normpath(raw)
-                if not validate_external_root(candidate):
-                    return self.send_json({
-                        "ok": False,
-                        "error": "该目录不是有效的 tex2word 根目录（需要 .venv、upstream/tex2word/src、tools/zh_docx.py）",
-                    }, 400)
-                save_config(tex2word_root=candidate)
-                runtime, runtime_error = tex2word_runtime()
-                return self.send_json({
-                    "ok": True,
-                    "tex2word_root": candidate,
-                    "tex2word": runtime_info(runtime, runtime_error),
-                })
-
             raw = str(payload.get("miktex_bin") or "").strip().strip('"')
             if not raw:
                 save_config(miktex_bin="")

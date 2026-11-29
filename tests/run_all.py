@@ -2,7 +2,7 @@
 
     python tests/run_all.py
 
-Requires Python 3.10+ and Node 18+ (for the postMessage protocol tests).
+Requires Python 3.12+ and Node 18+ (for the postMessage protocol tests).
 """
 from __future__ import annotations
 
@@ -35,6 +35,9 @@ def venv_python() -> Path | None:
 
 
 def main() -> int:
+    if sys.version_info < (3, 12):
+        print("Python 3.12+ is required; run with public/.venv/Scripts/python.exe", file=sys.stderr)
+        return 2
     failures = 0
     vp = venv_python()
     failures += run("Backend hardening (Python unittest)",

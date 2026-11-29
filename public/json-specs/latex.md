@@ -103,7 +103,7 @@ change → FileReader.readAsText(f, 'utf-8')     // ~4945
 - **依赖本地服务**：必须先在本机跑 MiKTeX 编译服务（默认 `http://127.0.0.1:8123`，
   菜单“编译 → 服务地址”配置，持久化键 `zentex.api`）。服务没起来时导入照常成功，但编译显示“等待本地服务”。
 - **引擎与中文**：默认 XeLaTeX。内置模板的中文文档类是 `ctexart` / `ctexbeamer`（需 `ctex` 宏包与系统中文字体）。
-- **DOCX**：由 tex2word 转换；桌面版使用内嵌 helper，无需安装 Python。源码模式可在“编译 → 服务地址”设置 tex2word 根目录。
+- **DOCX**：由项目内置的 tex2word 源码转换；桌面版把 Python 3.12、tex2word 与依赖直接打包进 EXE，无需安装 Python 或单独构建 helper。
 
 ---
 

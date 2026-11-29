@@ -193,5 +193,5 @@ npm run build                             # 前端生产构建
 
 ## 前置条件
 
-- Python 3.9+（需要 `flask`、`werkzeug`，项目 `public/requirements-mdforge.txt` 已包含）
+- Python 3.12+，使用 `public/.venv`；在 `public/` 执行 `uv pip install --python .venv/Scripts/python.exe -e ".[dev,desktop,latex,table]"`
 - Node 18+

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """table-serve.py — OMM-ZEN 表格自动化工作台后端。
 
-依赖：Python 3.9+ 与 openpyxl。启动：
+依赖：Python 3.12+ 与 openpyxl。启动：
     python table-serve.py --port 8331
 也可由 desktop/hub_server.py 作为模块加载（暴露 Handler）。
 

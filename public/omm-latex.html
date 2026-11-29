@@ -2034,17 +2034,9 @@
               '<p style="font-size:10.5px;line-height:1.9;color:var(--faint);margin-top:4px">' +
               '填 <code>xelatex.exe</code> 所在的目录；留空则自动探测。' +
               '设置保存在本机，下次启动仍然有效。</p>' +
-              '<h4>tex2word 路径</h4>' +
-              '<div class="field"><label>项目根目录（包含 .venv 与 tools）</label>' +
-              '<input id="tex2word-input" spellcheck="false" value="' +
-              esc((state.service && state.service.tex2word && state.service.tex2word.root) || '') +
-              '" placeholder="E:\\tex2word" /></div>' +
-              '<p class="svc-hint">' +
-              '桌面版优先使用 EXE 内嵌 helper，无需安装 Python。源码开发模式可在这里指向 tex2word 项目根目录；留空恢复自动探测。</p>' +
               '<div style="display:flex;gap:6px;padding-top:10px">' +
               '<button class="ghost-btn" data-svc="save">保存并连接</button>' +
               '<button class="ghost-btn" data-svc="miktex">保存 MiKTeX 路径</button>' +
-              '<button class="ghost-btn" data-svc="tex2word">保存 tex2word 路径</button>' +
               '<button class="ghost-btn" data-svc="clear">恢复同源</button>' +
               '</div>' +
               '<div id="svc-msg" style="font-size:10px;color:var(--dim);padding-top:9px;line-height:1.8"></div>',
@@ -2109,47 +2101,6 @@
             }
             toast(data.miktex_bin ? 'MiKTeX 路径已保存' : '未检测到 MiKTeX', !data.miktex_bin)
             if (data.miktex_bin) compile(true)
-          } catch (e) {
-            if (msg) {
-              msg.textContent = '保存失败：' + (e && e.message ? e.message : String(e || ''))
-              msg.style.color = 'var(--zen-err)'
-            }
-          }
-        }
-        async function saveTex2wordInput() {
-          const msg = $id('svc-msg')
-          const input = $id('tex2word-input')
-          const value = input ? input.value.trim() : ''
-          if (msg) {
-            msg.textContent = '正在保存 tex2word 路径 …'
-            msg.style.color = 'var(--zen-ink-dim)'
-          }
-          try {
-            const res = await fetchWithTimeout(
-              (state.apiBase || '') + '/api/config',
-              {
-                method: 'POST',
-                mode: 'cors',
-                credentials: 'omit',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tex2word_root: value }),
-              },
-              12000,
-            )
-            const data = await res.json().catch(() => ({}))
-            if (!res.ok || !data.ok) throw new Error(data.error || '保存失败')
-            if (state.service) state.service.tex2word = data.tex2word
-            if (input) input.value = data.tex2word_root || ''
-            const available = !!(data.tex2word && data.tex2word.available)
-            if (msg) {
-              msg.textContent = available
-                ? 'tex2word 已可用：' + (data.tex2word.kind === 'bundled' ? '内嵌 helper' : data.tex2word.root)
-                : '已保存，但当前未检测到 tex2word。'
-              msg.style.color = available ? 'var(--zen-green)' : 'var(--zen-err)'
-            }
-            toast(available ? 'tex2word 已就绪' : '未检测到 tex2word', !available)
-            updateChip()
-            if (available && state.output !== 'pdf') compile(true)
           } catch (e) {
             if (msg) {
               msg.textContent = '保存失败：' + (e && e.message ? e.message : String(e || ''))
@@ -3148,7 +3099,7 @@
           '<p>默认 <b>XeLaTeX</b>，因为它是中文排版的首选（配合 <code>ctex</code> 宏包）。纯英文文档可换 pdfLaTeX，速度略快；LuaLaTeX 内核最新，适合复杂宏包。</p>',
           '<p>“编译两遍”用于生成目录、交叉引用与参考文献编号——LaTeX 需要跑两趟才能把页码填回去。</p>',
           '<h4>PDF 与 DOCX</h4>',
-          '<p>右下角可选择仅 PDF、仅 DOCX 或同时生成两者。DOCX 默认启用中文论文后处理；桌面版使用 EXE 内嵌的 tex2word helper，无需安装 Python。打开 DOCX 后按 Ctrl+A → F9 刷新字段。</p>',
+          '<p>右下角可选择仅 PDF、仅 DOCX 或同时生成两者。DOCX 默认启用中文论文后处理；tex2word 源码已随项目内置，桌面版无需安装 Python。打开 DOCX 后按 Ctrl+A → F9 刷新字段。</p>',
           '<h4>布局</h4>',
           '<p>拖动中间的竖线可以调整两边宽度；“左右调换”把编辑器换到右侧。“视图”菜单里的“背景”会统一作用于整个界面，设置会保存在本地。</p>',
           '<h4>错误定位</h4>',
@@ -3454,7 +3405,6 @@
             const sv = e.target.closest('[data-svc]')
             if (sv) {
               if (sv.dataset.svc === 'miktex') return saveMiktexInput()
-              if (sv.dataset.svc === 'tex2word') return saveTex2wordInput()
               return saveServiceInput(sv.dataset.svc === 'clear')
             }
             const er = e.target.closest('[data-err]')

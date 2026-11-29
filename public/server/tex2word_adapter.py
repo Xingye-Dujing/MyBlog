@@ -1,15 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Discovery and command construction for the bundled/external tex2word runtime."""
+"""Runtime discovery and worker commands for the project-vendored tex2word."""
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-HELPER_NAME = "tex2word-helper.exe" if os.name == "nt" else "tex2word-helper"
-HELPER_SCRIPT = Path(__file__).with_name("tex2word_helper.py")
+ROOT = Path(__file__).resolve().parent.parent
+VENDOR_ROOT = ROOT / "vendor" / "tex2word"
+WORKER_SCRIPT = Path(__file__).with_name("tex2word_worker.py")
+for _path in (VENDOR_ROOT / "src", VENDOR_ROOT / "tools"):
+    if _path.is_dir() and str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
 
 
 @dataclass(frozen=True)
@@ -20,69 +26,19 @@ class Tex2WordRuntime:
     env: dict[str, str]
 
 
-def _external_runtime(root: Path) -> Tex2WordRuntime | None:
-    python = root / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    tex2word = root / ".venv" / ("Scripts/tex2word.exe" if os.name == "nt" else "bin/tex2word")
-    tools = root / "tools"
-    source = root / "upstream" / "tex2word" / "src"
-    zh = tools / "zh_docx.py"
-    if not (python.is_file() and tex2word.is_file() and zh.is_file() and (source / "tex2word" / "pipeline.py").is_file()):
-        return None
+def resolve_runtime() -> tuple[Tex2WordRuntime | None, str]:
+    """Verify the vendored converter and return the correct worker command."""
     env = dict(os.environ)
-    paths = [str(tools), str(source)]
-    if env.get("PYTHONPATH"):
-        paths.append(env["PYTHONPATH"])
-    env["PYTHONPATH"] = os.pathsep.join(paths)
-    return Tex2WordRuntime("external", root, (str(python), str(HELPER_SCRIPT)), env)
-
-
-def _helper_runtime(path: Path) -> Tex2WordRuntime | None:
-    if not path.is_file():
-        return None
-    return Tex2WordRuntime("bundled", path.parent, (str(path),), dict(os.environ))
-
-
-def validate_external_root(root: str | Path) -> bool:
-    return _external_runtime(Path(root).expanduser().resolve()) is not None
-
-
-def resolve_runtime(configured: str = "", plugin_root: str | Path = "") -> tuple[Tex2WordRuntime | None, str]:
-    """Resolve bundled helper first, then configured/external source checkout."""
-    configured = str(configured or "").strip().strip('"')
-    plugin_root = Path(plugin_root or ".").resolve()
-
-    explicit_helper = str(os.environ.get("OMM_TEX2WORD_HELPER") or "").strip().strip('"')
-    if explicit_helper:
-        runtime = _helper_runtime(Path(explicit_helper))
-        if runtime:
-            return runtime, ""
-        return None, "OMM_TEX2WORD_HELPER 指向的文件不存在：%s" % explicit_helper
-
-    bundled_candidates = [
-        plugin_root / "tex2word-runtime" / HELPER_NAME,
-        Path(__file__).resolve().parent / "tex2word-runtime" / HELPER_NAME,
-        plugin_root / "build" / "tex2word-helper" / "dist" / HELPER_NAME,
-    ]
-    for candidate in bundled_candidates:
-        runtime = _helper_runtime(candidate)
-        if runtime:
-            return runtime, ""
-
-    roots: list[Path] = []
-    if configured:
-        roots.append(Path(configured).expanduser())
-    env_root = os.environ.get("OMM_TEX2WORD_ROOT") or os.environ.get("TEX2WORD_ROOT")
-    if env_root:
-        roots.append(Path(env_root).expanduser())
-    if os.name == "nt":
-        roots.append(Path(r"E:\tex2word"))
-    for root in roots:
-        runtime = _external_runtime(root.resolve())
-        if runtime:
-            return runtime, ""
-    if configured:
-        return None, "tex2word 根目录无效：%s（需要 .venv、upstream/tex2word/src 和 tools/zh_docx.py）" % configured
-    return None, "未找到 tex2word helper 或外部运行环境"
+    if getattr(sys, "frozen", False):
+        command = (sys.executable,)
+        env["OMM_TEX2WORD_WORKER"] = "1"
+        return Tex2WordRuntime("vendored", VENDOR_ROOT, command, env), ""
+    required = ("tex2word", "zh_docx", "lxml", "pylatexenc", "PIL", "pypdfium2", "latex2mathml")
+    missing = [name for name in required if importlib.util.find_spec(name) is None]
+    if missing:
+        return None, "tex2word 依赖缺失：%s" % ", ".join(missing)
+    command = (sys.executable, str(WORKER_SCRIPT))
+    return Tex2WordRuntime("vendored", VENDOR_ROOT, command, env), ""
 
 
 def process_environment(runtime: Tex2WordRuntime, work: str, miktex_bin: str = "") -> dict[str, str]:
@@ -92,10 +48,6 @@ def process_environment(runtime: Tex2WordRuntime, work: str, miktex_bin: str = "
     env["TMP"] = env["TEMP"] = str(temp)
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    if runtime.kind == "external":
-        cache = runtime.root / ".cache" / "uv"
-        cache.mkdir(parents=True, exist_ok=True)
-        env["UV_CACHE_DIR"] = str(cache)
     path_parts = []
     if miktex_bin:
         path_parts.append(miktex_bin)

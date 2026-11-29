@@ -258,10 +258,11 @@ macOS:   ~/Library/Application Support/OMM-ZEN/...
 .venv\Scripts\python.exe desktop\omm_launcher.py --app installer --catalog dist\catalog.json
 ```
 
-构建依赖已装进 `.venv`：`pywebview`、`pythonnet`、`pyinstaller`。新环境：
+构建依赖已装进 Python 3.12 `.venv`：`pywebview`、`pythonnet`、`pyinstaller`、tex2word 及其依赖。新环境：
 
 ```powershell
-.venv\Scripts\python.exe -m pip install pywebview pyinstaller
+uv venv --clear --python 3.12 .venv
+uv pip install --python .venv/Scripts/python.exe -e ".[dev,desktop,latex,table]"
 ```
 
 构建顺序：先 `framework`，再 `build_plugins.py`（生成带框架校验值的目录），

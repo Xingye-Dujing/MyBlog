@@ -237,10 +237,10 @@
 - 功能：
   - 内置模板起步；编辑 .tex 后自动/手动编译（xelatex/pdflatex/lualatex，1–3 遍）。
   - PDF.js 预览、错误日志、导出 PDF/PNG；可指定 MiKTeX 路径。
-  - 可选输出 PDF、DOCX 或两者；DOCX 复用 tex2word 与中文论文后处理，桌面版内嵌 helper，无需安装 Python。
+  - 可选输出 PDF、DOCX 或两者；DOCX 复用项目内置 tex2word 源码与中文论文后处理，桌面版直接打包 Python 3.12 和依赖，无需安装 Python。
 - 数据落点：
   - localStorage 前缀 zentex.：document、templates、editor、engine、passes、output、docxZh、auto、api 等。
-  - 配置：%LOCALAPPDATA%/OMM-ZEN/miktex.json（TeX 可执行目录、tex2word 根目录）。
+  - 配置：%LOCALAPPDATA%/OMM-ZEN/miktex.json（TeX 可执行目录）。
 - 格式：
   - 文件导入仅 .tex 纯文本；没有 JSON 导入。
   - 导出 main.tex、main.pdf、main.docx 或逐页 PNG。

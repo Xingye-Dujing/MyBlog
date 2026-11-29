@@ -106,7 +106,6 @@ def main() -> None:
     }
 
     print("Building %d plugin bundles" % len(BUILTIN_PLUGINS))
-    offline.ensure_tex2word_helper()
     for item in BUILTIN_PLUGINS:
         plugin_dir = offline.stage_plugin(item["id"], BUILD / item["id"])
         bundle_name = "plugin-%s-%s.zip" % (item["id"], item["version"] if "version" in item else VERSION)

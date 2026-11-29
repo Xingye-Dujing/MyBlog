@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Minimal tex2word desktop helper.
+"""tex2word worker used by the OMM-LaTeX backend.
 
-The helper deliberately exposes only the operations used by OMM-LaTeX:
-``convert`` and ``validate``.  It is built from the local tex2word fork with
-PyInstaller; the desktop app does not require Python or tex2word on the user
-machine.
+The worker exposes only the operations used by OMM-LaTeX: ``convert`` and
+``validate``.  In source mode it runs in the project virtual environment; in a
+packaged executable the same modules are bundled by PyInstaller and this worker
+is re-entered through ``OMM_TEX2WORD_WORKER=1``.
 """
 from __future__ import annotations
 
@@ -15,8 +15,17 @@ import json
 import sys
 from pathlib import Path
 
+_VENDOR_ROOT = Path(__file__).resolve().parent.parent / "vendor" / "tex2word"
+for _path in (_VENDOR_ROOT / "src", _VENDOR_ROOT / "tools"):
+    if _path.is_dir() and str(_path) not in sys.path:
+        sys.path.insert(0, str(_path))
+
 
 def _configure_stdio() -> None:
+    if sys.stdout is None:
+        sys.stdout = io.StringIO()
+    if sys.stderr is None:
+        sys.stderr = io.StringIO()
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure:
@@ -50,8 +59,7 @@ def _convert(args: argparse.Namespace) -> int:
     raw_path.write_bytes(result.docx)
     zh_output = ""
     if args.zh:
-        # Reuse the exact post-processing implementation from E:\\tex2word.
-        # The build script bundles zh_docx.py as a normal Python module.
+        # Reuse the project-vendored post-processing implementation.
         import zh_docx
 
         previous_argv = sys.argv
@@ -97,7 +105,7 @@ def _validate(args: argparse.Namespace) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     _configure_stdio()
-    parser = argparse.ArgumentParser(prog="tex2word-helper")
+    parser = argparse.ArgumentParser(prog="tex2word-worker")
     sub = parser.add_subparsers(dest="command", required=True)
 
     conv = sub.add_parser("convert", help="convert one .tex file to .docx")
@@ -119,7 +127,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(args.func(args) or 0)
     except Exception as exc:
-        print("tex2word-helper: %s" % exc, file=sys.stderr)
+        print("tex2word-worker: %s" % exc, file=sys.stderr)
         return 1
 
 

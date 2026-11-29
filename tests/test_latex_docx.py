@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -29,40 +30,33 @@ def _load_latex():
 
 
 class Tex2WordAdapterTests(unittest.TestCase):
-    def test_bundled_helper_wins_over_external_root(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            helper = root / "tex2word-runtime" / adapter.HELPER_NAME
-            helper.parent.mkdir(parents=True)
-            helper.write_bytes(b"helper")
-            runtime, error = adapter.resolve_runtime("", root)
-            self.assertIsNotNone(runtime)
-            self.assertEqual(error, "")
-            self.assertEqual(runtime.kind, "bundled")
-            self.assertEqual(runtime.command, (str(helper),))
+    def test_vendored_runtime_uses_project_worker(self):
+        runtime, error = adapter.resolve_runtime()
+        self.assertIsNotNone(runtime, error)
+        self.assertEqual(runtime.kind, "vendored")
+        self.assertEqual(runtime.root, PUBLIC / "vendor" / "tex2word")
+        self.assertEqual(runtime.command[0], sys.executable)
+        if not getattr(sys, "frozen", False):
+            self.assertEqual(Path(runtime.command[1]), SERVER / "tex2word_worker.py")
 
-    def test_external_root_requires_local_fork_and_zh_postprocessor(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            self.assertFalse(adapter.validate_external_root(root))
-            python = root / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-            tex2word = root / ".venv" / ("Scripts/tex2word.exe" if sys.platform == "win32" else "bin/tex2word")
-            source = root / "upstream" / "tex2word" / "src" / "tex2word" / "pipeline.py"
-            zh = root / "tools" / "zh_docx.py"
-            for path in (python, tex2word, source, zh):
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("", encoding="utf-8")
-            self.assertTrue(adapter.validate_external_root(root))
-            runtime, error = adapter.resolve_runtime(str(root), Path(tmp) / "empty-plugin")
-            self.assertIsNotNone(runtime)
-            self.assertEqual(error, "")
-            self.assertEqual(runtime.kind, "external")
-            self.assertIn("tex2word_helper.py", runtime.command[1])
+    def test_packaged_launcher_reenters_worker_mode(self):
+        desktop = PUBLIC / "desktop"
+        if str(desktop) not in sys.path:
+            sys.path.insert(0, str(desktop))
+        import omm_launcher
+
+        with mock.patch.dict(os.environ, {"OMM_TEX2WORD_WORKER": "1"}), mock.patch.object(
+            sys, "argv", ["OMM-LaTeX.exe", "convert", "--input", "in.tex"]
+        ), mock.patch("tex2word_worker.main", return_value=7) as worker:
+            with self.assertRaises(SystemExit) as caught:
+                omm_launcher._run_tex2word_worker()
+        self.assertEqual(caught.exception.code, 7)
+        worker.assert_called_once_with(["convert", "--input", "in.tex"])
 
     def test_convert_command_exposes_only_required_options(self):
-        runtime = adapter.Tex2WordRuntime("bundled", Path("runtime"), ("helper",), {})
+        runtime = adapter.Tex2WordRuntime("vendored", Path("runtime"), ("python", "worker.py"), {})
         command = adapter.convert_command(runtime, "in.tex", "out.docx", "report.json", True, True)
-        self.assertEqual(command[:2], ["helper", "convert"])
+        self.assertEqual(command[:2], ["python", "worker.py"])
         self.assertIn("--zh", command)
         self.assertIn("--vector-figures", command)
         self.assertNotIn("--frontend", command)
