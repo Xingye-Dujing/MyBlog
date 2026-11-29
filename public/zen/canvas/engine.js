@@ -1047,38 +1047,25 @@
     return count ? '已选择 ' + count + ' 个节点' : '画布已就绪'
   }
 
+  /* Infinite canvas: no positional clamping. "Edge cases" here mean missing
+   * nodes, locked nodes, overlapping group membership and empty deltas. */
   ZenCanvasInstance.prototype._moveSelectionBy = function (dx, dy) {
-    if (!this.state.selectedNodeIds.size) return this
+    if (!this.state.selectedNodeIds.size || (!dx && !dy)) return false
     var nodes = this.collectGroupNodes(Array.from(this.state.selectedNodeIds)).filter(function (el) {
-      return el && !el.classList.contains('locked')
+      return el && el.isConnected && !el.classList.contains('locked')
     })
-    if (!nodes.length) return this
-
-    // Keep the whole selection inside the canvas. If it is already outside an
-    // edge, allow movement back in but never push it further out; no node jumps.
-    var minLeft = Infinity, minTop = Infinity, maxRight = -Infinity, maxBottom = -Infinity
+    if (!nodes.length) return false
     nodes.forEach(function (el) {
-      var x = num(el.style.left, 0), y = num(el.style.top, 0)
-      minLeft = Math.min(minLeft, x)
-      minTop = Math.min(minTop, y)
-      maxRight = Math.max(maxRight, x + el.offsetWidth)
-      maxBottom = Math.max(maxBottom, y + el.offsetHeight)
-    })
-    var width = this.inner.offsetWidth || 10000
-    var height = this.inner.offsetHeight || 10000
-    if (dx < 0) dx = minLeft > 0 ? Math.max(dx, -minLeft) : 0
-    else if (dx > 0) dx = maxRight < width ? Math.min(dx, width - maxRight) : 0
-    if (dy < 0) dy = minTop > 0 ? Math.max(dy, -minTop) : 0
-    else if (dy > 0) dy = maxBottom < height ? Math.min(dy, height - maxBottom) : 0
-    if (!dx && !dy) return this
-
-    nodes.forEach(function (el) {
-      el.style.left = num(el.style.left, 0) + dx + 'px'
-      el.style.top = num(el.style.top, 0) + dy + 'px'
+      var x = num(el.style.left, 0)
+      var y = num(el.style.top, 0)
+      if (!Number.isFinite(x)) x = 0
+      if (!Number.isFinite(y)) y = 0
+      el.style.left = x + dx + 'px'
+      el.style.top = y + dy + 'px'
     })
     this.renderConnections()
     this._changed()
-    return this
+    return true
   }
 
   ZenCanvasInstance.prototype._initNodeActions = function (rec) {
@@ -2266,12 +2253,13 @@
         key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown'
       )) {
         if (!self.state.selectedNodeIds.size) return
-        e.preventDefault()
         var step = e.shiftKey ? 10 : 1
-        if (key === 'ArrowLeft') self._moveSelectionBy(-step, 0)
-        else if (key === 'ArrowRight') self._moveSelectionBy(step, 0)
-        else if (key === 'ArrowUp') self._moveSelectionBy(0, -step)
-        else self._moveSelectionBy(0, step)
+        var moved =
+          key === 'ArrowLeft' ? self._moveSelectionBy(-step, 0) :
+          key === 'ArrowRight' ? self._moveSelectionBy(step, 0) :
+          key === 'ArrowUp' ? self._moveSelectionBy(0, -step) :
+          self._moveSelectionBy(0, step)
+        if (moved) e.preventDefault()
       } else if (key === 'Delete' || key === 'Backspace') {
         e.preventDefault()
         self.deleteSelection()
