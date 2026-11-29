@@ -844,7 +844,7 @@ test('launcher pin 键盘不打开应用，tabs 使用真实关闭按钮与 rovi
   const tabs = hub.slice(hub.indexOf('function renderTabs()'), hub.indexOf('function updateTabsOverflow()'))
   assert.ok(tabs.includes('aria-selected="'))
   assert.ok(tabs.includes("(appId === rovingApp ? '0' : '-1')"))
-  assert.ok(tabs.includes("'</button>' +\n          '<button class=\"tab-close\""))
+  assert.ok(/<\/button>'\s*\+\s*'<button class="tab-close"/.test(tabs))
   assert.ok(!tabs.includes('<span class="tab-close"'))
   assert.ok(hub.includes("event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')"))
 })

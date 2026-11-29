@@ -5505,30 +5505,36 @@
     if (els.knowledgeGraph) els.knowledgeGraph.hidden = true;
   }
 
+  function kgCssVar(name, fallback) {
+    var value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return value || fallback;
+  }
+
   function renderKnowledgeGraph() {
-    if (!els.kgCanvas || !els.kgCanvas.getContext) return;
-    var ctx = els.kgCanvas.getContext('2d');
-    var W = els.kgCanvas.width, H = els.kgCanvas.height;
-    ctx.clearRect(0, 0, W, H);
+    if (!els.kgCanvas || !window.echarts) return;
+    var chart = window.echarts.getInstanceByDom(els.kgCanvas);
+    if (!chart || window.kgChartEl !== els.kgCanvas) {
+      if (chart) chart.dispose();
+      chart = window.echarts.init(els.kgCanvas);
+      window.kgChartEl = els.kgCanvas;
+    }
     var list = graphCards.slice(0, 120);
     if (!list.length) {
-      ctx.fillStyle = '#888';
-      ctx.font = '14px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('没有卡片：在任意产品的右下角“卡”按钮剪藏内容后即可看到关系图。', W / 2, H / 2);
-      ctx.textAlign = 'left';
+      chart.clear();
+      chart.setOption({
+        graphic: [{
+          type: 'text', left: 'center', top: 'middle',
+          style: {
+            text: '没有卡片：在任意产品的右下角“卡”按钮剪藏内容后即可看到关系图。',
+            fill: kgCssVar('--text-faint', '#888'), font: '14px sans-serif',
+          },
+        }],
+      }, true);
       if (els.kgStatus) els.kgStatus.textContent = '暂无卡片';
       if (els.kgList) els.kgList.innerHTML = '';
       return;
     }
-    graphPos = list.map(function (c, i) {
-      var a = (i / list.length) * Math.PI * 2 - Math.PI / 2;
-      return {
-        x: W / 2 + Math.cos(a) * (W / 2 - 80),
-        y: H / 2 + Math.sin(a) * (H / 2 - 60),
-        card: c,
-      };
-    });
+    graphPos = list.map(function (card) { return { card: card }; });
     var edges = [];
     list.forEach(function (c, i) {
       (c.links || []).forEach(function (l) {
@@ -5542,21 +5548,48 @@
         if (ta.some(function (t) { return tb.indexOf(t) >= 0; })) edges.push({ a: i, b: j, kind: 'tag' });
       }
     }
-    edges.forEach(function (e) {
-      ctx.beginPath();
-      ctx.moveTo(graphPos[e.a].x, graphPos[e.a].y);
-      ctx.lineTo(graphPos[e.b].x, graphPos[e.b].y);
-      ctx.strokeStyle = e.kind === 'ref' ? 'rgba(91,118,146,0.45)' : 'rgba(124,127,66,0.35)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    });
-    graphPos.forEach(function (p) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
-      ctx.fillStyle = p.card.color || '#b56545';
-      ctx.fill();
-      ctx.strokeStyle = '#26231f';
-      ctx.stroke();
+    var ink = kgCssVar('--ink', '#26231f');
+    var inkDim = kgCssVar('--dim', 'rgba(26,26,26,0.4)');
+    var refColor = kgCssVar('--zen-swatch-blue', '#5b7692');
+    var tagColor = kgCssVar('--zen-swatch-olive', '#7c7f42');
+    chart.setOption({
+      animationDuration: 300,
+      tooltip: {
+        trigger: 'item',
+        formatter: function (p) {
+          if (p.dataType !== 'node') return '';
+          return ZenUtil.esc(p.data.card.content.slice(0, 120));
+        },
+      },
+      series: [{
+        type: 'graph',
+        layout: 'force',
+        roam: true,
+        draggable: true,
+        data: list.map(function (c, i) {
+          return {
+            id: c.id,
+            name: c.content.slice(0, 12),
+            symbolSize: 18,
+            itemStyle: { color: c.color || refColor, borderColor: ink, borderWidth: 1 },
+            label: { color: ink, fontSize: 10 },
+            cardIndex: i,
+          };
+        }),
+        links: edges.map(function (e) {
+          return {
+            source: list[e.a].id, target: list[e.b].id,
+            lineStyle: { color: e.kind === 'ref' ? refColor : tagColor, opacity: 0.55, width: 1 },
+          };
+        }),
+        force: { repulsion: 180, edgeLength: [60, 180], gravity: 0.1 },
+        emphasis: { focus: 'adjacency', lineStyle: { width: 2, opacity: 1 } },
+        lineStyle: { curveness: 0.08 },
+      }],
+    }, true);
+    chart.off('click');
+    chart.on('click', function (params) {
+      if (params.dataType === 'node' && typeof params.data.cardIndex === 'number') showKgDetail(params.data.cardIndex);
     });
     if (els.kgStatus) {
       els.kgStatus.textContent = graphCards.length + ' 张卡片 · ' + edges.length + ' 条关系（引用 / 同标签）';
@@ -5567,24 +5600,12 @@
           '<span class="kg-kind">' + esc(c.kind) + '</span>' + esc(c.content.slice(0, 40)) + '</div>';
       }).join('');
     }
-    if (!els.kgCanvas._kgBound) {
-      els.kgCanvas._kgBound = true;
-      els.kgCanvas.addEventListener('click', function (ev) {
-        var rect = els.kgCanvas.getBoundingClientRect();
-        var x = (ev.clientX - rect.left) * (els.kgCanvas.width / rect.width);
-        var y = (ev.clientY - rect.top) * (els.kgCanvas.height / rect.height);
-        var hit = -1;
-        graphPos.forEach(function (p, i) {
-          if (Math.abs(p.x - x) < 14 && Math.abs(p.y - y) < 14) hit = i;
-        });
-        if (hit >= 0 && els.kgDetail) showKgDetail(hit);
+    if (!els.kgList._kgBound) {
+      els.kgList._kgBound = true;
+      els.kgList.addEventListener('click', function (ev) {
+        var item = ev.target.closest('.kg-item');
+        if (item) showKgDetail(Number(item.dataset.i));
       });
-      if (els.kgList) {
-        els.kgList.addEventListener('click', function (ev) {
-          var item = ev.target.closest('.kg-item');
-          if (item) showKgDetail(Number(item.dataset.i));
-        });
-      }
     }
   }
 

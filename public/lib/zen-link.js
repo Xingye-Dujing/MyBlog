@@ -1,8 +1,8 @@
 /* zen-link.js — 把任意 omm-* 产品接入 zen-card 生态
  *
- * 页面右下角提供统一“卡”入口：把选中文字发布为 zen-card，或接收其它产品
- * 通过 OMMShare / 受信父窗口发来的卡片。视觉与浮层机制只在共享层实现，
- * 产品只声明自己的身份，不维护目标产品列表或私有卡片面板。
+ * 入口统一放在工作台“存档与共享”面板：把选中文字发布为 zen-card，或接收
+ * 其它产品通过 OMMShare / 受信父窗口发来的卡片。视觉与浮层机制只在共享层
+ * 实现，产品只声明自己的身份，不维护目标产品列表或私有卡片面板。
  */
 import { ZenCard } from './zen-card.js'
 
@@ -68,7 +68,7 @@ function fallbackSave(card) {
   return true
 }
 
-let trigger = null
+let anchor = null
 let panel = null
 let closePanel = null
 
@@ -160,34 +160,36 @@ function createPanel() {
       panel.querySelector('.zenlink-status').textContent = '保存失败，请重试'
     }
   })
-  trigger.setAttribute('aria-controls', panel.id)
+  if (anchor) anchor.setAttribute('aria-controls', panel.id)
   if (window.ZenUI.enhance) window.ZenUI.enhance(panel)
 }
 
-async function open() {
-  if (!trigger) return
+async function open(entry) {
   if (panel?.classList.contains('open')) {
     close()
     return
   }
+  anchor = entry || document.getElementById('omm-card-link') || null
   if (!panel) createPanel()
   const selected = (window.getSelection && String(window.getSelection()).trim()) || ''
   const text = panel.querySelector('#zlp-text')
   if (!text.value && selected) text.value = selected
   panel.querySelector('.zenlink-status').textContent = ''
-  closePanel = window.ZenUI.popover.open(panel, trigger, {
+  closePanel = window.ZenUI.popover.open(panel, anchor, {
     align: 'right',
     flip: true,
     gap: 10,
     pad: 12,
+    x: anchor ? undefined : Math.max(12, window.innerWidth / 2 - 180),
+    y: anchor ? undefined : 80,
     activeClass: 'active',
     trapFocus: true,
     onOpen: () => {
-      trigger.setAttribute('aria-expanded', 'true')
+      if (anchor) anchor.setAttribute('aria-expanded', 'true')
       text.focus()
     },
     onClose: () => {
-      trigger.setAttribute('aria-expanded', 'false')
+      if (anchor) anchor.setAttribute('aria-expanded', 'false')
       closePanel = null
     },
   })
@@ -209,22 +211,7 @@ function close() {
   else if (panel) window.ZenUI.popover.close(panel)
 }
 
-function mount() {
-  if (document.querySelector('[data-zen-link-ui="false"]') || document.getElementById('zen-link-btn')) return
-  trigger = document.createElement('button')
-  trigger.id = 'zen-link-btn'
-  trigger.type = 'button'
-  trigger.className = 'zenlink-trigger'
-  trigger.title = '发布为知识卡片 / 接收 zen-card'
-  trigger.setAttribute('aria-label', 'zen-card 卡片桥接')
-  trigger.setAttribute('aria-expanded', 'false')
-  trigger.textContent = '卡'
-  trigger.addEventListener('click', open)
-  document.body.appendChild(trigger)
-}
-
 function boot() {
-  mount()
   if (window.OMMShare?.onArtifact) {
     window.OMMShare.onArtifact((artifact) => {
       if (artifact?.format === 'zen-card') receive(artifact.payload || artifact.card || artifact)
@@ -254,7 +241,7 @@ function boot() {
   })
 }
 
-export const ZenLink = { receive, publish, readInbox, APP }
+export const ZenLink = { receive, publish, readInbox, open, close, APP }
 if (typeof globalThis !== 'undefined') globalThis.ZenLink = ZenLink
 
 if (document.readyState === 'loading') {

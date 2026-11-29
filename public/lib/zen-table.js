@@ -1061,7 +1061,27 @@
   function apiGet(path) { return ZenJob.get(API, path) }
   function apiPost(path, body, raw) { return ZenJob.post(API, path, body, raw) }
 
+  function loadWorkflowFile(file) {
+    var reader = new FileReader()
+    reader.onload = function () {
+      try {
+        var obj = JSON.parse(reader.result)
+        var spec = obj.format === 'omm-table-workflow' ? obj : obj.workflow || obj
+        canvas.fromJSON(ZenCanvas.normalizeSpec(spec, SPEC), { history: false })
+        toast('工作流已载入')
+      } catch (err) {
+        toast('文件解析失败：' + err.message)
+      }
+    }
+    reader.onerror = function () { toast('文件读取失败') }
+    reader.readAsText(file)
+  }
+
   function uploadFile(file, nodeId) {
+    if (/\.json$/i.test(file.name)) {
+      loadWorkflowFile(file)
+      return
+    }
     var generation = ++uploadGeneration
     toast('正在上传 ' + file.name + ' …')
     apiPost('/api/upload?name=' + encodeURIComponent(file.name), file, true).then(function (res) {
@@ -1452,17 +1472,7 @@
       inp.type = 'file'; inp.accept = '.json'
       inp.onchange = function () {
         var file = inp.files[0]
-        if (!file) return
-        var reader = new FileReader()
-        reader.onload = function () {
-          try {
-            var obj = JSON.parse(reader.result)
-            var spec = obj.format === 'omm-table-workflow' ? obj : obj.workflow || obj
-            canvas.fromJSON(ZenCanvas.normalizeSpec(spec, SPEC), { history: false })
-            toast('工作流已载入')
-          } catch (err) { toast('文件解析失败：' + err.message) }
-        }
-        reader.readAsText(file)
+        if (file) loadWorkflowFile(file)
       }
       inp.click()
     })

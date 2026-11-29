@@ -67,8 +67,7 @@ python -c "from agent_workspace.omm_data import product_index_md; from pathlib i
 ## 6. 共享能力接线
 
 - CSV/TSV 导入导出只调用 `ZenCSV.parse()` / `ZenCSV.stringify()`，不维护产品私有分隔符解析器。
-- 卡片桥接加载 `lib/zen-link.js` 即可；发送目标由共享频道权限解析，只读采集页用
-  `data-zen-link-ui="false"` 隐藏悬浮入口。
+- 卡片桥接加载 `lib/zen-link.js` 即可；入口由“存档与共享”面板提供，发送目标由共享频道权限解析。
 - 存档、共享面板、日期选择器与候选区只复用 `ZenUI`；视觉进入 `zen/`，产品不注入私有浮层样式。
 
 ## 7. 测试与发布

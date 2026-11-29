@@ -24,7 +24,7 @@ Hub 只接受 `zenbackup` 来源，恢复按 `maskedPaths` 合并当前设备敏
 | 文件 | 作用 |
 |---|---|
 | `lib/zen-card.js` | ZenCard 创建 / 校验 / 打包，跨产品通用格式 |
-| `lib/zen-link.js` | 卡片按钮与知识库入口；浮层复用 `ZenUI.popover`，发送目标由 `OMMShare.targets()` 按当前频道权限解析；只读采集页可用 `data-zen-link-ui="false"` 隐藏按钮 |
+| `lib/zen-link.js` | 卡片发布 / 接收逻辑；入口挂在“存档与共享”面板，浮层复用 `ZenUI.popover`，发送目标由 `OMMShare.targets()` 按当前频道权限解析 |
 | `lib/zen-backup.js` / `lib/zen-pack.js` | 工作区快照与工作区包：原始字符串保真、字段级脱敏、明确白名单与失败回滚 |
 | `lib/zen-srs.js` / `lib/zen-review.js` | 间隔复习状态与复盘报告 |
 | `lib/zen-flow.js` | 规则校验与执行 |

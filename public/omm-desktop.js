@@ -964,6 +964,7 @@
     '      <div class="omm-row"><label title="每次保存文件时，额外记录一份应用状态，用于以后回滚"><input type="checkbox" id="omm-auto" /> 保存时自动记录历史快照</label></div>',
     '      <div class="omm-row"><label title="保存后把文件放进共享空间，其它产品可以直接取用"><input type="checkbox" id="omm-auto-share" /> 保存后自动放入共享空间</label></div>',
     '      <div class="omm-help">保存的是<b>文件本身</b>；勾选自动快照后，每次保存还会记录一份<b>应用状态</b>（本地存储、会话存储与 IndexedDB），供以后恢复。快照不含磁盘文件，恢复时会覆盖该应用当前的数据。</div>',
+    '      <div class="omm-row"><button class="omm-secondary" id="omm-card-link" type="button" aria-expanded="false">发布 / 接收知识卡片</button></div>',
     '      <div class="omm-row"><label><input type="checkbox" id="omm-all" /> 以上路径与保存方式应用到所有产品</label></div>',
     '      <div class="omm-row"><button class="omm-primary" id="omm-save-config" type="button">保存设置</button>',
     '        <button class="omm-secondary" id="omm-open-folder" type="button">打开文件夹</button></div>',
@@ -1025,6 +1026,13 @@
     })
 
     byId('omm-save-config').addEventListener('click', saveSettings)
+    var cardLink = byId('omm-card-link')
+    if (cardLink) {
+      cardLink.addEventListener('click', function () {
+        if (window.ZenLink && typeof window.ZenLink.open === 'function') window.ZenLink.open(this)
+        else toast('卡片桥接尚未加载', 'error')
+      })
+    }
     byId('omm-open-folder').addEventListener('click', function () {
       var app = effectiveApp()
       if (!app) {

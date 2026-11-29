@@ -167,8 +167,8 @@ def test_shared_overlays_keyboard_focus_and_responsive_width():
             assert page.evaluate('document.activeElement.id') == 'omm-open'
 
             # ZenLink uses the shared popover/CSS and persists a real local card.
-            page.locator('#zen-link-btn').wait_for(state='visible')
-            page.locator('#zen-link-btn').click()
+            assert page.locator('#zen-link-btn').count() == 0
+            page.evaluate("window.ZenLink.open(document.getElementById('opener'))")
             page.locator('#zen-link-panel.open').wait_for(state='visible')
             assert page.evaluate('document.activeElement.id') == 'zlp-text'
             panel_style = page.locator('#zen-link-panel').get_attribute('style') or ''
@@ -178,7 +178,6 @@ def test_shared_overlays_keyboard_focus_and_responsive_width():
             page.locator('#zen-link-panel.open').wait_for(state='hidden')
             cards = page.evaluate("JSON.parse(localStorage.getItem('zen.cards.v1') || '[]')")
             assert cards[0]['content'] == '共享卡片面板回归'
-            assert page.evaluate('document.activeElement.id') == 'zen-link-btn'
             assert not errors, errors[:3]
 
             # Hub answers the focus request synchronously while the archive is
