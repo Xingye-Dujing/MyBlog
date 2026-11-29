@@ -2225,11 +2225,7 @@
     var self = this
     this._keyHandler = function (e) {
       if (!self.workspace.isConnected || e.defaultPrevented) return
-      // A shared layer owns the keyboard until it closes. Focus may sit on a
-      // toolbar button or the page body after a click, so do not require the
-      // event target to be inside the workspace — editable targets below are
-      // the only exclusion.
-      if (window.ZenUI?.layer?.hasOpen?.()) return
+      if (!self.workspace.contains(e.target)) return
       var tag = (e.target.tagName || '').toLowerCase()
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return
       var key = String(e.key || '')
