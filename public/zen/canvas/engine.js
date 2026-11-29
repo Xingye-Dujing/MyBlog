@@ -2225,7 +2225,9 @@
     var self = this
     this._keyHandler = function (e) {
       if (!self.workspace.isConnected || e.defaultPrevented) return
-      if (!self.workspace.contains(e.target)) return
+      // A shared surface owns the keyboard while open. Otherwise focus may be
+      // on the body or a toolbar button; canvas shortcuts still apply.
+      if (window.ZenUI?.layer?.hasOpen?.()) return
       var tag = (e.target.tagName || '').toLowerCase()
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return
       var key = String(e.key || '')
