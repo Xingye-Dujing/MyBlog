@@ -39,7 +39,6 @@ HTML = '''<!doctype html>
   </head>
   <body>
     <header class="panel-h">
-      <span class="mark">{glyph}</span>
       <span class="panel-t">{name}</span>
     </header>
     <main id="app" class="workspace">
@@ -64,14 +63,6 @@ HTML = '''<!doctype html>
 
 CSS = '''@layer zen.product {{
 /* {name} 专有样式；配色与组件复用 zen/foundation 共享层。 */
-.mark {{
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--line);
-  font-family: var(--serif);
-}}
 }}
 '''
 

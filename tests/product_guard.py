@@ -117,6 +117,7 @@ SHARED_MODULES = [
     "public/zen/foundation/tokens.css", "public/zen/foundation/base.css",
     "public/zen/foundation/primitives.css", "public/zen/foundation/util.js",
     "public/zen/features/grid.css", "public/zen/features/doc.css",
+    "public/zen/features/syntax.css",
     "public/zen/features/learning.css", "public/zen/features/cloud.css",
     "public/zen/features/tool.css", "public/zen/features/launcher.css",
 ]

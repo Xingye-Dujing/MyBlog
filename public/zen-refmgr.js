@@ -346,7 +346,7 @@ function renderSettings() {
   $('st-webdav').value = st.webdav
   const ws = $('workspace')
   ws.style.setProperty('--zr-font', st.font === 'mono' ? 'var(--zen-font-code)' : 'var(--zen-font-text)')
-  ws.style.setProperty('--zr-size', (st.size / 14) + 'rem')
+  ws.style.setProperty('--zr-size', String(st.size / 14))
   ZU.themeApply(!!st.theme)
 }
 

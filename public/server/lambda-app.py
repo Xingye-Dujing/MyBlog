@@ -1573,8 +1573,7 @@ def _render_page(title: str, lines: list[dict], trace: list[dict] | None = None)
         term = item.get("term")
         extra = ("<pre>" + esc(str(term)) + "</pre>") if term else ""
         rows.append(
-            '<div class="row"><div class="mark">λ&gt;</div>'
-            '<div class="body"><div class="zh">' + zh + '</div>'
+            '<div class="row"><div class="body"><div class="zh">' + zh + '</div>'
             '<div class="en">' + en + '</div>' + extra + '</div></div>'
         )
     body = "\n".join(rows)
@@ -1624,7 +1623,7 @@ def _render_page(title: str, lines: list[dict], trace: list[dict] | None = None)
         "main{max-width:860px;margin:auto}h1{font-weight:400;font-size:20px;margin:0 0 6px}"
         ".sub{color:var(--dim);font-size:12px;margin-bottom:20px}"
         ".row{border-bottom:1px dashed var(--bd);padding:10px 0;display:flex;gap:10px}"
-        ".mark{color:var(--ac)}.body{white-space:pre-wrap;word-break:break-word;min-width:0}"
+        ".body{white-space:pre-wrap;word-break:break-word;min-width:0}"
         ".en{color:var(--dim);margin-top:4px}.zh+.en{margin-top:4px}"
         "pre{white-space:pre-wrap;word-break:break-word;color:var(--ac);font:12px/1.65 var(--code)}"
         "body[data-lang=zh] .en,body[data-lang=en] .zh{display:none}"

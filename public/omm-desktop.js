@@ -1317,7 +1317,7 @@
       ? document.querySelector('[data-omm-archive-toggle]')
       : byId('omm-open')
     var placement = isHub()
-      ? { side: 'left', valign: 'top', padTop: 54, gap: 8 }
+      ? { align: 'right', flip: true, padTop: 54, gap: 8 }
       : { align: 'left', flip: true, gap: 8 }
     placement.activeClass = 'active'
     placement.focus = true
