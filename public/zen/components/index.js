@@ -61,8 +61,32 @@
     })
   }
 
+  var RANGE_SELECTOR = 'input[type="range"]'
+
+  function rangeShift(el) {
+    var min = Number(el.min), max = Number(el.max), value = Number(el.value)
+    if (!isFinite(min) || !isFinite(max) || max <= min || !isFinite(value)) return
+    var width = parseFloat(getComputedStyle(el).getPropertyValue('--zen-range-thumb-width')) || 12
+    var ratio = Math.max(0, Math.min(1, (value - min) / (max - min)))
+    el.style.setProperty('--zen-range-shift', Math.round(ratio * width * 100) / 100 + 'px')
+  }
+
+  function enhanceRanges(root) {
+    var scope = root || document
+    var list = scope.querySelectorAll ? Array.prototype.slice.call(scope.querySelectorAll(RANGE_SELECTOR)) : []
+    if (scope.matches && scope.matches(RANGE_SELECTOR)) list.unshift(scope)
+    list.forEach(function (el) {
+      if (el.dataset.zenRangeReady === '1') return
+      el.dataset.zenRangeReady = '1'
+      el.addEventListener('input', function () { rangeShift(el) })
+      el.addEventListener('change', function () { rangeShift(el) })
+      rangeShift(el)
+    })
+  }
+
   function enhance(root) {
     enhanceActions(root)
+    enhanceRanges(root)
     ui.select.enhance(root)
     if (ui.picker) ui.picker.enhance(root)
     if (ui.tooltip) ui.tooltip.enhance(root)
@@ -84,6 +108,7 @@
           var node = added[j]
           if (!node || node.nodeType !== 1) continue
           enhanceActions(node)
+          enhanceRanges(node)
           if (node.matches && node.matches('select[data-zen-select]')) {
             ui.select.enhance(node)
           } else if (node.querySelector && node.querySelector('select[data-zen-select]')) {
@@ -111,6 +136,7 @@
 
   ui.enhance = enhance
   ui.enhanceActions = enhanceActions
+  ui.enhanceRanges = enhanceRanges
   ui.start = start
 
   ui.closeAll = function () {
