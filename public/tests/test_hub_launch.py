@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from http_client import open_with_retry
+
 ROOT = Path(__file__).resolve().parent.parent
 for path in (ROOT, ROOT / 'desktop'):
     if str(path) not in sys.path:
@@ -75,7 +77,7 @@ def test_hub_product_bridges_keep_product_identity(runtime, tmp_path, monkeypatc
         headers = {"Origin": base, "Sec-Fetch-Site": "same-origin"}
         for path in ("/__omm/fs/status", "/__omm/fs/config", "/__omm/share/space"):
             request = urllib.request.Request(base + path, headers=headers)
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with open_with_retry(request, timeout=10) as response:
                 payload = json.loads(response.read().decode("utf-8"))
                 assert response.status == 200, (runtime, path, payload)
             assert payload["app"] == runtime, (runtime, path, payload)
@@ -87,7 +89,7 @@ def test_hub_product_bridges_keep_product_identity(runtime, tmp_path, monkeypatc
             headers=post_headers,
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=10) as response:
+        with open_with_retry(request, timeout=10) as response:
             payload = json.loads(response.read().decode("utf-8"))
             assert response.status == 200, (runtime, "POST /__omm/fs/config", payload)
         assert payload["app"] == runtime and payload["ok"] is True, (runtime, payload)
@@ -118,14 +120,14 @@ def test_hub_starts_ai_plugin(tmp_path, monkeypatch):
         record = hub.ensure('ai')
         assert record['backend'] == 'ai'
         assert record['url'].endswith('/omm-ai.html')
-        with urllib.request.urlopen(record['url'], timeout=10) as response:
+        with open_with_retry(record['url'], timeout=10) as response:
             html = response.read().decode('utf-8')
         assert response.status == 200
         assert 'AI 工作区' in html
         assert 'omm-share.js' in html
         # 后端接口在同一起源可用（与产品页共享 origin）。
         base = record['url'].rsplit('/', 1)[0]
-        with urllib.request.urlopen(base + '/api/omm/env', timeout=10) as response:
+        with open_with_retry(base + '/api/omm/env', timeout=10) as response:
             env = json.loads(response.read().decode('utf-8'))
         from agent_workspace.omm_data import PRODUCT_IDS
         assert env['products'] == len(PRODUCT_IDS)

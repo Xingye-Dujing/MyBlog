@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 from openpyxl import Workbook
 
+from http_client import open_with_retry
+
 PUBLIC = Path(__file__).resolve().parents[1]
 for path in (PUBLIC, PUBLIC / "server"):
     text = str(path)
@@ -66,7 +68,7 @@ class Client:
         request = urllib.request.Request(self.base + path, data=data, headers=headers or {},
                                          method=method or ("POST" if data is not None else "GET"))
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with open_with_retry(request, timeout=10) as response:
                 return response.status, response.read(), dict(response.headers)
         except urllib.error.HTTPError as exc:
             return exc.code, exc.read(), dict(exc.headers)

@@ -18,6 +18,8 @@ from pathlib import Path
 import pytest
 from openpyxl import Workbook, load_workbook
 
+from http_client import open_with_retry
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -72,16 +74,7 @@ class Client:
         self.base = base
 
     def _open(self, req):
-        # Windows loopback can abort a just-closed connection (WinError 10053)
-        # before the client reads the response. Retry only that transport
-        # artifact; HTTP errors and genuine server failures still surface.
-        for attempt in range(3):
-            try:
-                return urllib.request.urlopen(req, timeout=10)
-            except (ConnectionAbortedError, ConnectionResetError):
-                if attempt == 2:
-                    raise
-                time.sleep(0.05)
+        return open_with_retry(req, timeout=10)
 
     def get(self, path, headers=None):
         req = urllib.request.Request(self.base + path, headers=headers or {})
