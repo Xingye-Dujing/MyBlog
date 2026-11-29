@@ -6180,7 +6180,6 @@
                 // Rebind event to new span
                 NodeManager._initTitleEdit(node)
                 debouncedAutoSave(true)
-                document.removeEventListener('pointerdown', onOutside, true)
               }
               const cancel = () => {
                 if (done) return
@@ -6191,7 +6190,6 @@
                 span.textContent = original
                 input.replaceWith(span)
                 NodeManager._initTitleEdit(node)
-                document.removeEventListener('pointerdown', onOutside, true)
               }
               input.addEventListener('keydown', (ev) => {
                 ev.stopPropagation()
@@ -6207,13 +6205,8 @@
               input.addEventListener('blur', confirm)
               input.addEventListener('mousedown', (ev) => ev.stopPropagation())
               input.addEventListener('pointerdown', (ev) => ev.stopPropagation())
-              // Capture phase: commit on outside click even if canvas handling
-              // would preventDefault or stop propagation.
-              function onOutside(ev) {
-                if (ev.target === input || (ev.target.closest && ev.target.closest('.node-title-edit'))) return
-                confirm()
-              }
-              document.addEventListener('pointerdown', onOutside, true)
+              // Commit on outside click / blur: shared ZenUI releases stale
+              // editing focus on outside pointerdown, firing `blur` -> confirm.
             })
           },
           // ---- Context menu actions ----

@@ -59,9 +59,34 @@
     return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable === true
   }
 
+  /* True when the user is actually typing into a field: either the event
+     target OR the currently focused element is editable. Reading only
+     event.target is not enough when pointer handling has kept focus inside
+     a field. */
+  function isTextEditing(event) {
+    if (editable(event && event.target)) return true
+    return editable(document.activeElement)
+  }
+
+  /* Root fix: canvas and overlay pointer handling frequently preventDefault()
+     pointerdown, which blocks the browser's native blur. If the user presses
+     outside the field currently holding focus, release it explicitly so
+     editable-target guards reset and global shortcuts resume. Clicks inside
+     the field keep the caret untouched. */
+  function releaseStaleEditingFocus(event) {
+    var active = document.activeElement
+    if (!editable(active)) return
+    var target = event && event.target
+    if (target === active) return
+    if (target && target.nodeType === 1 && active.contains(target)) return
+    active.blur()
+  }
+
   function ensure() {
     if (wired) return
     wired = true
+    document.addEventListener('pointerdown', releaseStaleEditingFocus, true)
+    document.addEventListener('mousedown', releaseStaleEditingFocus, true)
     document.addEventListener('keydown', function (event) {
       // An open shared surface (menu / select / picker / modal / sheet) owns
       // the keyboard until it closes; global product shortcuts stay dormant.
@@ -69,7 +94,7 @@
       for (var i = bindings.length - 1; i >= 0; i--) {
         var b = bindings[i]
         if (!matches(event, b.spec)) continue
-        if (!b.allowInput && editable(event.target)) continue
+        if (!b.allowInput && isTextEditing(event)) continue
         event.preventDefault()
         event.stopImmediatePropagation()
         b.run(event)
@@ -168,6 +193,9 @@
     bind: bind,
     format: format,
     normalize: normalize,
+    editable: editable,
+    isTextEditing: isTextEditing,
+    releaseStaleEditingFocus: releaseStaleEditingFocus,
     row: row,
     section: section,
     note: note,
@@ -175,4 +203,7 @@
     parseRows: parseRows,
     help: help,
   }
+  // Always wire the shared editing-focus reset, even for canvas-only products
+  // that never call bind().
+  if (typeof document !== 'undefined') ensure()
 })(window)

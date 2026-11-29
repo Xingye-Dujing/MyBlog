@@ -2228,8 +2228,19 @@
       // A shared surface owns the keyboard while open. Otherwise focus may be
       // on the body or a toolbar button; canvas shortcuts still apply.
       if (window.ZenUI?.layer?.hasOpen?.()) return
-      var tag = (e.target.tagName || '').toLowerCase()
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return
+      // Don't hijack keys while the user is actually typing. Shared reset
+      // releases stale focus, so after leaving a field canvas shortcuts resume.
+      var shortcutsApi = window.ZenUI && window.ZenUI.shortcuts
+      var editing = shortcutsApi && shortcutsApi.isTextEditing
+        ? shortcutsApi.isTextEditing(e)
+        : (function () {
+            var tag = ((e.target && e.target.tagName) || '').toLowerCase()
+            var active = document.activeElement
+            var aTag = ((active && active.tagName) || '').toLowerCase()
+            return tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable) ||
+              aTag === 'input' || aTag === 'textarea' || aTag === 'select' || (active && active.isContentEditable)
+          })()
+      if (editing) return
       var key = String(e.key || '')
       var mod = e.ctrlKey || e.metaKey
       if (mod && key.toLowerCase() === 'z') {
