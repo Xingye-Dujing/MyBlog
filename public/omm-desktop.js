@@ -1700,6 +1700,13 @@
       del.onclick = batchDeleteSelected
       bar.appendChild(del)
     }
+    if (files) {
+      var delFiles = el('button', 'danger', '删除选中的 ' + files + ' 个文档')
+      delFiles.type = 'button'
+      delFiles.title = '只删除勾选的文档文件；勾选的快照不会被删除'
+      delFiles.onclick = batchDeleteFiles
+      bar.appendChild(delFiles)
+    }
     var clearBtn = el('button', '', '取消选择')
     clearBtn.type = 'button'
     clearBtn.onclick = function () {
@@ -1726,8 +1733,37 @@
         })
       })
       chain.then(function () {
-        model.selected = {}
+        snaps.forEach(function (entry) { delete model.selected[entry.key] })
         toast('已删除 ' + done + ' 个快照' + (failed ? '，失败 ' + failed + ' 个' : ''),
+          failed ? 'error' : '')
+        loadArchive()
+      })
+    })
+  }
+
+  function batchDeleteFiles() {
+    var files = selectedEntries().filter(function (entry) {
+      return entry.kind === 'file' && entry.exists
+    })
+    if (!files.length) return
+    ask('删除选中的 ' + files.length + ' 个文档文件？此操作不可撤销。' +
+      (files.length < selectedEntries().length ? '\n勾选的快照不会被删除。' : ''),
+      { title: '批量删除文档', ok: '删除 ' + files.length + ' 个', danger: true }).then(function (ok) {
+      if (!ok) return
+      var done = 0
+      var failed = 0
+      var chain = Promise.resolve()
+      files.forEach(function (entry) {
+        chain = chain.then(function () {
+          return apiPost('/file/delete', { path: entry.path })
+            .then(function () {
+              done += 1
+              delete model.selected[entry.key]
+            }, function () { failed += 1 })
+        })
+      })
+      chain.then(function () {
+        toast('已删除 ' + done + ' 个文档' + (failed ? '，失败 ' + failed + ' 个' : ''),
           failed ? 'error' : '')
         loadArchive()
       })
