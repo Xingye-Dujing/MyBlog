@@ -111,6 +111,7 @@ SHARED_MODULES = [
     "public/zen/components/tabs.js", "public/zen/components/tooltip.js",
     "public/zen/components/picker.js", "public/zen/components/index.js", "public/zen/components/components.css",
     "public/zen/components/archive.css",
+    "public/zen/components/range.css",
     "public/zen/components/switch.js",
     "public/zen/canvas/engine.js", "public/zen/canvas/canvas.css",
     "public/zen/zen.css",
