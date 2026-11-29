@@ -120,6 +120,7 @@ class FakeElement {
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null }
   getBoundingClientRect() { return { left: 0, top: 0, right: 240, bottom: 110, width: 240, height: 110 } }
   scrollIntoView() {}
+  insertAdjacentHTML(_position, html) { this._html = (this._html || '') + String(html) }
   focus() {
     if (this.ownerDocument) this.ownerDocument.activeElement = this
     this.dispatchEvent({ type: 'focus' })
@@ -582,8 +583,9 @@ test('ZenCanvas supports node keyboard movement, selection, deletion and scoped 
 
   node.focus()
   assert.deepEqual(Array.from(canvas.getSelection()), [first.id])
-  keydown(node, 'ArrowRight')
-  keydown(node, 'ArrowDown', { shiftKey: true })
+  // Global canvas keys are handled on document; the fake DOM does not bubble.
+  keydown(document, 'ArrowRight', { target: node })
+  keydown(document, 'ArrowDown', { shiftKey: true, target: node })
   assert.equal(node.style.left, '11px')
   assert.equal(node.style.top, '30px')
 
@@ -601,11 +603,14 @@ test('ZenCanvas supports node keyboard movement, selection, deletion and scoped 
   keydown(document, 'z', { ctrlKey: true, target: node })
   assert.equal(canvas.getNodes().length, 2)
 
+  // Canvas shortcuts apply regardless of focus location; only editable
+  // targets and open shared layers suppress them.
   const outside = document.createElement('button')
   keydown(document, 'a', { ctrlKey: true, target: outside })
-  assert.deepEqual(Array.from(canvas.getSelection()), [])
+  assert.deepEqual(Array.from(canvas.getSelection()).sort(), [first.id, second.id].sort())
 
   const currentNode = canvas.getNodeElement(first.id)
+  canvas.clearSelection()
   currentNode.focus()
   const input = document.createElement('input')
   currentNode.querySelector('.node-content').appendChild(input)
@@ -683,7 +688,10 @@ function selectHarness() {
   const layer = { menu, get: () => layer, push() {}, pop() {}, blurAll() {}, restoreFocus() {} }
   const window = {
     ZenUI: { layer },
-    ZenUtil: { esc: (value) => String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;') },
+    ZenUtil: {
+      esc: (value) => String(value == null ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
+      arrow: () => '<span class="zenui-arrow"></span>',
+    },
     innerWidth: 1000,
     innerHeight: 800,
     setTimeout: () => 0,
